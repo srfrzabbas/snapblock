@@ -1,8 +1,10 @@
 import {
   BOARD_SIZE,
+  STAR_BONUS_POINTS,
   type AdventureStage,
-  type BlockColor,
   type Board,
+  type ClearedCellInfo,
+  type LaserBeamEvent,
   type PlacementResult,
   type TrayPiece,
 } from './types';
@@ -20,6 +22,8 @@ export function createStageBoard(stage: AdventureStage): Board {
       color: cell.color,
       stamp: 1,
       gem: cell.gem,
+      ice: cell.ice,
+      star: cell.star,
     };
   }
   return board;
@@ -27,6 +31,23 @@ export function createStageBoard(stage: AdventureStage): Board {
 
 export function cloneBoard(board: Board): Board {
   return board.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
+}
+
+/**
+ * Rotates a polyomino matrix 90° clockwise.
+ */
+export function rotatePieceCW(piece: TrayPiece): TrayPiece {
+  const rows = piece.matrix.length;
+  const cols = piece.matrix[0].length;
+  const rotated: number[][] = Array.from({ length: cols }, (_, c) =>
+    Array.from({ length: rows }, (_, r) => piece.matrix[rows - 1 - r][c]),
+  );
+  return {
+    ...piece,
+    matrix: rotated,
+    rows: rotated.length,
+    cols: rotated[0].length,
+  };
 }
 
 export function canPlacePiece(
@@ -85,7 +106,8 @@ export function getPreviewClears(
 }
 
 /**
- * Applies a placement onto the board, clears completed rows/columns, and returns rich FX metadata.
+ * Applies a placement onto the board, cracks 2-hit ice blocks (or shatters cracked/normal bricks),
+ * collects gems & bonus star bricks, and returns rich FX metadata.
  */
 export function applyPlacement(
   board: Board,
@@ -126,40 +148,82 @@ export function applyPlacement(
     if (full) clearedCols.push(c);
   }
 
-  const clearedKeySet = new Set<string>();
-  const clearedCells: { r: number; c: number; color: BlockColor; gem: boolean }[] = [];
+  const visited = new Set<string>();
+  const clearedCells: ClearedCellInfo[] = [];
+  const laserQueue: LaserBeamEvent[] = [];
+  const firedLasers = new Set<string>();
+  const laserBeams: LaserBeamEvent[] = [];
   let gemsCollected = 0;
+  let starsCollected = 0;
+  let iceCracked = 0;
+  let iceBroken = 0;
+  let laserChains = 0;
+
+  const processCoord = (r: number, c: number) => {
+    const key = `${r},${c}`;
+    if (visited.has(key)) return;
+    visited.add(key);
+    const cell = nextBoard[r][c];
+    if (!cell) return;
+
+    if (cell.ice === 2) {
+      // First clear cracks the ice layer instead of removing the brick
+      nextBoard[r][c] = { ...cell, ice: 1, stamp };
+      iceCracked++;
+      clearedCells.push({
+        r,
+        c,
+        color: cell.color,
+        gem: false,
+        star: false,
+        crackedIce: true,
+      });
+      return;
+    }
+
+    const isGem = Boolean(cell.gem);
+    const isStar = Boolean(cell.star);
+    const laserDir = cell.laser;
+    if (cell.ice === 1) iceBroken++;
+    if (isGem) gemsCollected++;
+    if (isStar) starsCollected++;
+
+    if (laserDir && !firedLasers.has(`${laserDir}:${laserDir === 'h' ? r : c}`)) {
+      const idx = laserDir === 'h' ? r : c;
+      firedLasers.add(`${laserDir}:${idx}`);
+      const evt: LaserBeamEvent = { axis: laserDir, index: idx, originR: r, originC: c };
+      laserQueue.push(evt);
+      laserBeams.push(evt);
+      laserChains++;
+    }
+
+    clearedCells.push({
+      r,
+      c,
+      color: cell.color,
+      gem: isGem,
+      star: isStar,
+      crackedIce: false,
+      laserFired: laserDir,
+    });
+    nextBoard[r][c] = null;
+  };
 
   for (const r of clearedRows) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      const key = `${r},${c}`;
-      if (clearedKeySet.has(key)) continue;
-      clearedKeySet.add(key);
-      const cell = nextBoard[r][c];
-      if (cell) {
-        const isGem = Boolean(cell.gem);
-        if (isGem) gemsCollected++;
-        clearedCells.push({ r, c, color: cell.color, gem: isGem });
-      }
-    }
+    for (let c = 0; c < BOARD_SIZE; c++) processCoord(r, c);
   }
-
   for (const c of clearedCols) {
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      const key = `${r},${c}`;
-      if (clearedKeySet.has(key)) continue;
-      clearedKeySet.add(key);
-      const cell = nextBoard[r][c];
-      if (cell) {
-        const isGem = Boolean(cell.gem);
-        if (isGem) gemsCollected++;
-        clearedCells.push({ r, c, color: cell.color, gem: isGem });
-      }
-    }
+    for (let r = 0; r < BOARD_SIZE; r++) processCoord(r, c);
   }
 
-  for (const cell of clearedCells) {
-    nextBoard[cell.r][cell.c] = null;
+  // Chain-resolve any triggered laser bricks (capped safely by board bounds)
+  while (laserQueue.length > 0) {
+    const evt = laserQueue.shift()!;
+    if (evt.axis === 'h') {
+      for (let c = 0; c < BOARD_SIZE; c++) processCoord(evt.index, c);
+    } else {
+      for (let r = 0; r < BOARD_SIZE; r++) processCoord(r, evt.index);
+    }
   }
 
   const isAllClear =
@@ -172,13 +236,18 @@ export function applyPlacement(
     clearedCols,
     clearedCells,
     gemsCollected,
+    starsCollected,
+    iceCracked,
+    iceBroken,
+    laserChains,
+    laserBeams,
     isAllClear,
     placedCount,
   };
 }
 
 /**
- * 3x3 bomb blast clearing cells centered on (centerRow, centerCol).
+ * 3x3 bomb blast forcefully shatters all bricks inside its radius (including intact ice).
  */
 export function applyBombBlast(
   board: Board,
@@ -186,13 +255,15 @@ export function applyBombBlast(
   centerCol: number,
 ): {
   nextBoard: Board;
-  clearedCells: { r: number; c: number; color: BlockColor; gem: boolean }[];
+  clearedCells: ClearedCellInfo[];
   gemsCollected: number;
+  starsCollected: number;
   isAllClear: boolean;
 } {
   const nextBoard = cloneBoard(board);
-  const clearedCells: { r: number; c: number; color: BlockColor; gem: boolean }[] = [];
+  const clearedCells: ClearedCellInfo[] = [];
   let gemsCollected = 0;
+  let starsCollected = 0;
 
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
@@ -200,12 +271,20 @@ export function applyBombBlast(
       const c = centerCol + dc;
       if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) continue;
       const cell = nextBoard[r][c];
-      if (cell) {
-        const isGem = Boolean(cell.gem);
-        if (isGem) gemsCollected++;
-        clearedCells.push({ r, c, color: cell.color, gem: isGem });
-        nextBoard[r][c] = null;
-      }
+      if (!cell) continue;
+      const isGem = Boolean(cell.gem);
+      const isStar = Boolean(cell.star);
+      if (isGem) gemsCollected++;
+      if (isStar) starsCollected++;
+      clearedCells.push({
+        r,
+        c,
+        color: cell.color,
+        gem: isGem,
+        star: isStar,
+        crackedIce: false,
+      });
+      nextBoard[r][c] = null;
     }
   }
 
@@ -213,12 +292,61 @@ export function applyBombBlast(
     clearedCells.length > 0 &&
     nextBoard.every((row) => row.every((cell) => cell === null));
 
-  return { nextBoard, clearedCells, gemsCollected, isAllClear };
+  return { nextBoard, clearedCells, gemsCollected, starsCollected, isAllClear };
 }
 
 /**
- * Checks if a specific tray piece can fit anywhere on the board.
+ * Occasionally stamps a shimmering Star bonus brick onto an existing occupied normal cell in Classic mode.
  */
+export function maybeSpawnClassicStar(board: Board, stamp: number): Board {
+  let hasStar = false;
+  const candidates: { r: number; c: number }[] = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = board[r][c];
+      if (!cell) continue;
+      if (cell.star) hasStar = true;
+      else if (!cell.gem && !cell.ice) candidates.push({ r, c });
+    }
+  }
+  if (hasStar || candidates.length < 3) return board;
+  const next = cloneBoard(board);
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  const cell = next[pick.r][pick.c];
+  if (cell) next[pick.r][pick.c] = { ...cell, star: true, stamp };
+  return next;
+}
+
+/**
+ * Stamps a glowing Plasma Laser brick ('h' or 'v') onto a board cell.
+ * Clearing its line fires a chain-reaction beam slicing the entire row or column.
+ */
+export function maybeSpawnLaserBrick(
+  board: Board,
+  stamp: number,
+  forceAxis?: 'h' | 'v',
+): Board {
+  let laserCount = 0;
+  const candidates: { r: number; c: number }[] = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = board[r][c];
+      if (!cell) continue;
+      if (cell.laser) laserCount++;
+      else if (!cell.gem && !cell.ice && !cell.star) candidates.push({ r, c });
+    }
+  }
+  if (laserCount >= 2 || candidates.length < 4) return board;
+  const next = cloneBoard(board);
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  const cell = next[pick.r][pick.c];
+  if (cell) {
+    const axis: 'h' | 'v' = forceAxis ?? (Math.random() < 0.5 ? 'h' : 'v');
+    next[pick.r][pick.c] = { ...cell, laser: axis, stamp };
+  }
+  return next;
+}
+
 export function canPieceFitAnywhere(board: Board, piece: TrayPiece): boolean {
   if (piece.used) return false;
   for (let r = 0; r <= BOARD_SIZE - piece.rows; r++) {
@@ -229,17 +357,10 @@ export function canPieceFitAnywhere(board: Board, piece: TrayPiece): boolean {
   return false;
 }
 
-/**
- * Returns true if at least one unused piece in the tray can be placed on the board.
- */
 export function hasAnyValidMove(board: Board, tray: TrayPiece[]): boolean {
   return tray.some((piece) => !piece.used && canPieceFitAnywhere(board, piece));
 }
 
-/**
- * Forgiving magnetic snap: given a floating row/col origin, returns the closest
- * valid (row, col) within maxDistance cells, or null if none exist.
- */
 export function findMagneticSnap(
   board: Board,
   piece: TrayPiece,
@@ -254,7 +375,6 @@ export function findMagneticSnap(
     return { row: baseRow, col: baseCol, valid: true };
   }
 
-  // Search nearest valid neighbor within forgiving touch margin
   let bestRow: number | null = null;
   let bestCol: number | null = null;
   let bestDist = Infinity;
@@ -275,7 +395,6 @@ export function findMagneticSnap(
     return { row: bestRow, col: bestCol, valid: true };
   }
 
-  // Clamp inside bounds for invalid red ghost hint
   const clampedR = Math.max(0, Math.min(BOARD_SIZE - piece.rows, baseRow));
   const clampedC = Math.max(0, Math.min(BOARD_SIZE - piece.cols, baseCol));
   const outOfRange =
@@ -291,38 +410,46 @@ export function findMagneticSnap(
 }
 
 /**
- * Calculates crisp arcade scoring with line multipliers, combo streaks, and All-Clear bonus.
+ * Calculates arcade scoring with line multipliers, combo streaks, Star bonuses,
+ * All-Clear bonus, and 2x Fever multiplier.
  */
 export function calculateScore(
   placedCount: number,
   linesCount: number,
   comboStreak: number,
   isAllClear: boolean,
+  starsCollected = 0,
+  isFever = false,
 ): {
   total: number;
   placementPts: number;
   linePts: number;
   comboBonus: number;
+  starBonus: number;
   allClearBonus: number;
 } {
-  const placementPts = placedCount;
+  const multiplier = isFever ? 2 : 1;
+  const placementPts = placedCount * multiplier;
   if (linesCount === 0) {
     return {
       total: placementPts,
       placementPts,
       linePts: 0,
       comboBonus: 0,
+      starBonus: 0,
       allClearBonus: 0,
     };
   }
-  const linePts = linesCount * 10 * linesCount + (linesCount > 1 ? linesCount * 8 : 0);
-  const comboBonus = comboStreak > 1 ? (comboStreak - 1) * 18 * linesCount : 0;
-  const allClearBonus = isAllClear ? 300 : 0;
+  const linePts = (linesCount * 10 * linesCount + (linesCount > 1 ? linesCount * 8 : 0)) * multiplier;
+  const comboBonus = comboStreak > 1 ? (comboStreak - 1) * 18 * linesCount * multiplier : 0;
+  const starBonus = starsCollected * STAR_BONUS_POINTS * multiplier;
+  const allClearBonus = isAllClear ? 300 * multiplier : 0;
   return {
-    total: placementPts + linePts + comboBonus + allClearBonus,
+    total: placementPts + linePts + comboBonus + starBonus + allClearBonus,
     placementPts,
     linePts,
     comboBonus,
+    starBonus,
     allClearBonus,
   };
 }

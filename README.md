@@ -5,10 +5,14 @@ A fast, tactile 8&times;8 block puzzle game for Android, built in Google AI Stud
 ## Features
 
 - **Classic** endless mode with automatic save/resume
-- **Adventure** stages with score and gem-clearing goals (8 handcrafted stages + procedural stages)
-- Rechargeable 3&times;3 **Blast Bomb**
-- Combo streaks, sound effects, haptics, and particle effects
+- **Adventure** (12 stages with score, gem, ice and star objectives) and **Daily Challenge**
+- **3D orbital arena**: Three.js background stage with orbital rings, equalizer pillars, aurora and laser beams
+- **Plasma Laser Bricks**: spawned on multi-line clears, slicing whole rows or columns for chain reactions
+- Rechargeable power-ups: Rotate, Refresh, Blast Bomb and Undo
+- Double-score **Fever**, combo streaks, sound effects, haptics and particle effects
+- 4 board themes (Midnight, Emerald, Obsidian, Daylight), XP ranks and 8 unlockable Milestones
 - Fully offline: no internet permission, no ads, no analytics, no third-party SDKs
+- Self-hosted fonts bundled in the APK
 - In-app Privacy Policy link on the title and pause screens (opens in the device browser)
 
 ## Project layout
@@ -17,7 +21,7 @@ A fast, tactile 8&times;8 block puzzle game for Android, built in Google AI Stud
 | --- | --- |
 | `web/` | Original AI Studio React + Vite + TypeScript source (exported from AI Studio) |
 | `android/` | Android WebView wrapper project (Java, AGP 9.0.1, compile/target SDK 36) |
-| `store-assets/` | Play Store icon, feature graphic and 1080&times;1920 phone screenshots |
+| `store-assets/` | Play Store icon, feature graphic and five 1080&times;1920 phone screenshots |
 | `tools/` | HTML sources used to render the icon and feature graphic |
 | `docs/privacy.html` | Privacy policy published via GitHub Pages: <https://srfrzabbas.github.io/snapblock/privacy.html> |
 
@@ -53,7 +57,7 @@ every future update to SnapBlock on Google Play.
 ## App identity
 
 - Application ID: `com.fixall.snapblock`
-- Version: `1.0.1` (versionCode `2`)
+- Version: `1.1.0` (versionCode `3`)
 - Minimum Android: 7.0 (API 24)
 - Target Android: 16 (API 36)
 - Permissions: `VIBRATE` only
@@ -67,4 +71,5 @@ every future update to SnapBlock on Google Play.
 - Contact: <srfrzabbas@gmail.com>
 - First closed-testing release: `1.0.0 (1)` (versionCode `1`), submitted for Google review on 27 Dec 2026
 - Hotfix: `1.0.1 (2)` (versionCode `2`) fixes a startup `NullPointerException` on newer Android releases by configuring the window after `setContentView()`
+- Major update: `1.1.0 (3)` (versionCode `3`) rebuilds the game from the latest AI Studio export: Three.js 3D orbital stage, Plasma Laser Bricks, 12 Adventure stages, Daily Challenge, 4 themes, XP ranks and Milestones. Refreshed store icon, feature graphic and 5 phone screenshots; launcher icon now matches the 3D cube emblem
 - New personal developer accounts must run a closed test with at least 12 testers opted in for 14 days before applying for production access

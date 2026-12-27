@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Self-hosted fonts (bundled offline with the app) */
+/* Self-hosted fonts so the game works fully offline inside the Android app. */
 @font-face {
   font-family: "Outfit";
   font-style: normal;
@@ -37,19 +37,19 @@
   }
 }
 
-/* Tactile block bevel utilities */
+/* Tactile 3D extruded cube bevel utilities */
 .block-bevel {
   box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, 0.36),
-    inset 0 -3px 2px rgba(0, 0, 0, 0.28),
-    0 2px 4px rgba(0, 0, 0, 0.26);
+    inset 0 2px 1px rgba(255, 255, 255, 0.44),
+    inset 0 -4px 3px rgba(0, 0, 0, 0.34),
+    0 3px 6px rgba(0, 0, 0, 0.34);
 }
 
 .block-bevel-lg {
   box-shadow:
-    inset 0 3px 2px rgba(255, 255, 255, 0.38),
-    inset 0 -4px 2px rgba(0, 0, 0, 0.32),
-    0 6px 14px rgba(0, 0, 0, 0.36);
+    inset 0 3px 2px rgba(255, 255, 255, 0.48),
+    inset 0 -5px 3px rgba(0, 0, 0, 0.38),
+    0 10px 20px rgba(0, 0, 0, 0.46);
 }
 
 .board-well {
@@ -90,16 +90,29 @@
   100% {
     transform: translate3d(0, 0, 0);
   }
+  30% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  65% {
+    transform: translate3d(2px, -1px, 0);
+  }
+}
+
+@keyframes shake-mild {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
   20% {
     transform: translate3d(-4px, 2px, 0);
   }
-  40% {
+  42% {
     transform: translate3d(4px, -2px, 0);
   }
-  60% {
+  66% {
     transform: translate3d(-3px, -1px, 0);
   }
-  80% {
+  84% {
     transform: translate3d(2px, 1px, 0);
   }
 }
@@ -158,6 +171,55 @@
   }
 }
 
+@keyframes fever-rim {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.45),
+      0 0 0 2px rgba(251, 191, 36, 0.62),
+      0 0 26px rgba(251, 191, 36, 0.28);
+  }
+  50% {
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.45),
+      0 0 0 2.5px rgba(253, 224, 71, 0.92),
+      0 0 38px rgba(251, 191, 36, 0.46);
+  }
+}
+
+@keyframes toast-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes emblem-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.2deg);
+  }
+}
+
+@keyframes jewel-glint {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+  50% {
+    filter: brightness(1.22);
+    transform: scale(1.06);
+  }
+}
+
 .animate-snap-pop {
   animation: snap-pop 190ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -167,7 +229,11 @@
 }
 
 .animate-shake-soft {
-  animation: shake-soft 240ms ease-out;
+  animation: shake-soft 160ms ease-out;
+}
+
+.animate-shake-mild {
+  animation: shake-mild 240ms ease-out;
 }
 
 .animate-shake-hard {
@@ -186,6 +252,22 @@
   animation: clear-preview-pulse 720ms ease-in-out infinite;
 }
 
+.animate-fever-rim {
+  animation: fever-rim 1.2s ease-in-out infinite;
+}
+
+.animate-toast-enter {
+  animation: toast-enter 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-emblem-float {
+  animation: emblem-float 3.4s ease-in-out infinite;
+}
+
+.animate-jewel-glint {
+  animation: jewel-glint 2.2s ease-in-out infinite;
+}
+
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
@@ -198,10 +280,15 @@
   .animate-snap-pop,
   .animate-line-flash,
   .animate-shake-soft,
+  .animate-shake-mild,
   .animate-shake-hard,
   .animate-modal-enter,
   .animate-tray-deal,
-  .animate-clear-preview {
+  .animate-clear-preview,
+  .animate-fever-rim,
+  .animate-toast-enter,
+  .animate-emblem-float,
+  .animate-jewel-glint {
     animation: none !important;
   }
 }

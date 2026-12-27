@@ -13,7 +13,23 @@ interface Particle {
   life: number;
   maxLife: number;
   gravity: number;
-  shape: 'rect' | 'confetti';
+  shape: 'rect' | 'confetti' | 'spark';
+}
+
+interface FlashBurst {
+  x: number;
+  y: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface ScreenFlash {
+  color: string;
+  peakAlpha: number;
+  life: number;
+  maxLife: number;
 }
 
 interface Beam {
@@ -48,8 +64,34 @@ interface FloatingText {
   scale: number;
 }
 
+interface LightningArc {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  seed: number;
+}
+
 export interface EffectsHandle {
   spawnCellShatter: (x: number, y: number, color: string, size: number) => void;
+  spawnFlashExplosion: (
+    x: number,
+    y: number,
+    color: string,
+    size: number,
+    intensity?: number,
+  ) => void;
+  spawnLightningArc: (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    color?: string,
+  ) => void;
+  spawnScreenFlash: (peakAlpha?: number, color?: string) => void;
   spawnLineBeam: (x: number, y: number, w: number, h: number, color: string) => void;
   spawnShockwave: (x: number, y: number, maxRadius: number, color: string) => void;
   spawnText: (
@@ -61,6 +103,7 @@ export interface EffectsHandle {
     subtext?: string,
   ) => void;
   spawnCelebration: (centerX: number, centerY: number) => void;
+  spawnFeverEmbers: () => void;
   clear: () => void;
 }
 
@@ -76,7 +119,8 @@ const CONFETTI_COLORS = [
 
 /**
  * Full-screen non-blocking HTML5 Canvas overlay running at 60fps for juicy
- * block shatters, row/column light sweeps, shockwaves, confetti, and score popups.
+ * flash explosions, lightning arcs, spark streaks, block shatters, line beams,
+ * shockwaves, confetti, and floating score popups.
  */
 export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
   _props,
@@ -84,6 +128,9 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
 ) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
+  const flashesRef = useRef<FlashBurst[]>([]);
+  const arcsRef = useRef<LightningArc[]>([]);
+  const screenFlashRef = useRef<ScreenFlash | null>(null);
   const beamsRef = useRef<Beam[]>([]);
   const ringsRef = useRef<Ring[]>([]);
   const textsRef = useRef<FloatingText[]>([]);
@@ -120,13 +167,31 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
 
+      // Subtle screen bloom flash on explosions / multi-line clears
+      if (screenFlashRef.current) {
+        const sf = screenFlashRef.current;
+        sf.life += dt;
+        const p = sf.life / sf.maxLife;
+        if (p >= 1) {
+          screenFlashRef.current = null;
+        } else {
+          const alpha = sf.peakAlpha * Math.pow(1 - p, 2);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = sf.color;
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.restore();
+        }
+      }
+
       // Draw line beams
       beamsRef.current = beamsRef.current.filter((b) => {
         b.life += dt;
         const p = b.life / b.maxLife;
         if (p >= 1) return false;
-        const alpha = (1 - p) * 0.65;
+        const alpha = (1 - p) * 0.8;
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = alpha;
         ctx.fillStyle = b.color;
         ctx.beginPath();
@@ -141,6 +206,47 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
         return true;
       });
 
+      // Draw bright radial flash explosions (additive blend for fiery punch)
+      flashesRef.current = flashesRef.current.filter((f) => {
+        f.life += dt;
+        const p = f.life / f.maxLife;
+        if (p >= 1) return false;
+        const eased = 1 - Math.pow(1 - p, 3);
+        const radius = Math.max(4, f.maxRadius * (0.28 + eased * 0.95));
+        const alpha = Math.pow(1 - p, 1.5);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha;
+        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, radius);
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.28, '#FFF7CC');
+        grad.addColorStop(0.58, f.color);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp 4-point starburst flare during initial peak
+        if (p < 0.65) {
+          const flareAlpha = (1 - p / 0.65) * 0.92;
+          const flareLen = radius * (1.25 - p * 0.45);
+          const flareW = Math.max(2, radius * 0.14 * (1 - p * 0.5));
+          ctx.globalAlpha = flareAlpha;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.translate(f.x, f.y);
+          for (let i = 0; i < 2; i++) {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, flareLen, flareW, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.rotate(Math.PI / 2);
+          }
+        }
+        ctx.restore();
+        return true;
+      });
+
       // Draw shockwave rings
       ringsRef.current = ringsRef.current.filter((r) => {
         r.life += dt;
@@ -149,9 +255,10 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
         const eased = 1 - Math.pow(1 - p, 3);
         const rad = r.maxRadius * eased;
         ctx.save();
-        ctx.globalAlpha = (1 - p) * 0.78;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - p) * 0.85;
         ctx.strokeStyle = r.color;
-        ctx.lineWidth = Math.max(1.5, 6 * (1 - p));
+        ctx.lineWidth = Math.max(1.5, 7 * (1 - p));
         ctx.beginPath();
         ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
         ctx.stroke();
@@ -159,31 +266,84 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
         return true;
       });
 
-      // Draw shattered block shards & confetti
+      // Draw shattered block shards, fiery spark streaks & confetti
       particlesRef.current = particlesRef.current.filter((pt) => {
         pt.life += dt;
         const p = pt.life / pt.maxLife;
         if (p >= 1) return false;
         pt.vy += pt.gravity * dt;
-        pt.vx *= 0.985;
+        pt.vx *= pt.shape === 'spark' ? 0.93 : 0.985;
+        if (pt.shape === 'spark') pt.vy *= 0.93;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         pt.rotation += pt.vRot * dt;
-        pt.alpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
+        pt.alpha = p < 0.48 ? 1 : 1 - (p - 0.48) / 0.52;
 
         ctx.save();
-        ctx.translate(pt.x, pt.y);
-        ctx.rotate(pt.rotation);
         ctx.globalAlpha = Math.max(0, pt.alpha);
-        ctx.fillStyle = pt.color;
-        if (pt.shape === 'confetti') {
+        if (pt.shape === 'spark') {
+          ctx.globalCompositeOperation = 'lighter';
+          const angle = Math.atan2(pt.vy, pt.vx);
+          const speed = Math.hypot(pt.vx, pt.vy);
+          const len = Math.max(5, Math.min(26, speed * 0.058));
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(angle);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(-len, -pt.size * 0.5, len, pt.size);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(-len * 0.45, -pt.size * 0.3, len * 0.45, pt.size * 0.6);
+        } else if (pt.shape === 'confetti') {
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rotation);
+          ctx.fillStyle = pt.color;
           ctx.fillRect(-pt.size * 0.6, -pt.size * 0.28, pt.size * 1.2, pt.size * 0.56);
         } else {
-          const s = pt.size * (1 - p * 0.35);
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rotation);
+          const s = pt.size * (1 - p * 0.32);
+          ctx.fillStyle = pt.color;
           ctx.fillRect(-s / 2, -s / 2, s, s);
-          ctx.fillStyle = 'rgba(255,255,255,0.28)';
-          ctx.fillRect(-s / 2, -s / 2, s, s * 0.28);
+          ctx.fillStyle = 'rgba(255,255,255,0.34)';
+          ctx.fillRect(-s / 2, -s / 2, s, s * 0.3);
         }
+        ctx.restore();
+        return true;
+      });
+
+      // Draw crisp additive lightning energy arcs
+      arcsRef.current = arcsRef.current.filter((arc) => {
+        arc.life += dt;
+        const p = arc.life / arc.maxLife;
+        if (p >= 1) return false;
+        const segs = 7;
+        const dx = arc.x2 - arc.x1;
+        const dy = arc.y2 - arc.y1;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len;
+        const ny = dx / len;
+        const jitter = Math.min(22, len * 0.08) * (1 - p * 0.6);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - p) * 0.92;
+        ctx.beginPath();
+        ctx.moveTo(arc.x1, arc.y1);
+        for (let i = 1; i < segs; i++) {
+          const t = i / segs;
+          const hash = Math.sin(arc.seed * 13.7 + i * 7.3 + arc.life * 65);
+          const off = hash * jitter;
+          ctx.lineTo(arc.x1 + dx * t + nx * off, arc.y1 + dy * t + ny * off);
+        }
+        ctx.lineTo(arc.x2, arc.y2);
+        ctx.strokeStyle = arc.color;
+        ctx.lineWidth = Math.max(1.5, 6 * (1 - p));
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = Math.max(0.8, 2.2 * (1 - p));
+        ctx.stroke();
         ctx.restore();
         return true;
       });
@@ -228,6 +388,9 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
 
       if (
         particlesRef.current.length > 0 ||
+        flashesRef.current.length > 0 ||
+        arcsRef.current.length > 0 ||
+        screenFlashRef.current !== null ||
         beamsRef.current.length > 0 ||
         ringsRef.current.length > 0 ||
         textsRef.current.length > 0
@@ -246,15 +409,15 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
       const count = 6;
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
-        const speed = 110 + Math.random() * 190;
+        const speed = 130 + Math.random() * 210;
         particlesRef.current.push({
-          x: x + (Math.random() - 0.5) * size * 0.45,
-          y: y + (Math.random() - 0.5) * size * 0.45,
+          x: x + (Math.random() - 0.5) * size * 0.4,
+          y: y + (Math.random() - 0.5) * size * 0.4,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 90,
+          vy: Math.sin(angle) * speed - 95,
           size: Math.max(5, size * (0.22 + Math.random() * 0.16)),
           rotation: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 14,
+          vRot: (Math.random() - 0.5) * 15,
           color,
           alpha: 1,
           life: 0,
@@ -263,6 +426,76 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
           shape: 'rect',
         });
       }
+      ensureLoop();
+    },
+
+    spawnFlashExplosion(x, y, color, size, intensity = 1) {
+      // Bright white-hot starburst core flash
+      flashesRef.current.push({
+        x,
+        y,
+        maxRadius: size * (1.28 + intensity * 0.35),
+        color,
+        life: 0,
+        maxLife: 0.26 + Math.min(0.14, intensity * 0.05),
+      });
+
+      // Crisp shockwave ring around busted brick
+      ringsRef.current.push({
+        x,
+        y,
+        radius: 0,
+        maxRadius: size * (1.15 + intensity * 0.45),
+        color: '#FFFBEB',
+        life: 0,
+        maxLife: 0.28,
+      });
+
+      // Outward radial light spark streaks
+      const sparkCount = Math.round(5 + intensity * 4);
+      for (let i = 0; i < sparkCount; i++) {
+        const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.45;
+        const speed = (220 + Math.random() * 240) * (0.85 + intensity * 0.25);
+        particlesRef.current.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.max(2.5, size * 0.075),
+          rotation: 0,
+          vRot: 0,
+          color: i % 2 === 0 ? '#FEF08A' : color,
+          alpha: 1,
+          life: 0,
+          maxLife: 0.26 + Math.random() * 0.16,
+          gravity: 80,
+          shape: 'spark',
+        });
+      }
+      ensureLoop();
+    },
+
+    spawnLightningArc(x1, y1, x2, y2, color = '#FEF08A') {
+      arcsRef.current.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color,
+        life: 0,
+        maxLife: 0.24,
+        seed: Math.random() * 100,
+      });
+      ensureLoop();
+    },
+
+    spawnScreenFlash(peakAlpha = 0.22, color = '#FFFBEB') {
+      screenFlashRef.current = {
+        color,
+        peakAlpha: Math.min(0.42, Math.max(0.08, peakAlpha)),
+        life: 0,
+        maxLife: 0.24,
+      };
       ensureLoop();
     },
 
@@ -330,8 +563,34 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
       ensureLoop();
     },
 
+    spawnFeverEmbers() {
+      const cw = window.innerWidth;
+      const ch = window.innerHeight;
+      for (let i = 0; i < 18; i++) {
+        particlesRef.current.push({
+          x: Math.random() * cw,
+          y: ch - Math.random() * 120,
+          vx: (Math.random() - 0.5) * 45,
+          vy: -(90 + Math.random() * 150),
+          size: 3 + Math.random() * 3.5,
+          rotation: 0,
+          vRot: 0,
+          color: i % 2 === 0 ? '#FEF08A' : '#F59E0B',
+          alpha: 1,
+          life: 0,
+          maxLife: 0.9 + Math.random() * 0.7,
+          gravity: -25,
+          shape: 'spark',
+        });
+      }
+      ensureLoop();
+    },
+
     clear() {
       particlesRef.current = [];
+      flashesRef.current = [];
+      arcsRef.current = [];
+      screenFlashRef.current = null;
       beamsRef.current = [];
       ringsRef.current = [];
       textsRef.current = [];
