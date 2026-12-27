@@ -1,0 +1,20 @@
+# Dependencies and build output
+web/node_modules/
+web/dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Secrets - never commit signing material
+android/keystore.properties
+android/*.jks
+android/*.keystore
+*.keystore
+*.jks
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.iml
+.idea/
