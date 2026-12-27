@@ -1031,6 +1031,12 @@ export default function App() {
                 </button>
               )}
             </div>
+            <a
+              href="https://srfrzabbas.github.io/snapblock/privacy.html"
+              className="mt-4 text-[11px] font-medium text-slate-400 hover:text-slate-200 underline underline-offset-2 transition-colors"
+            >
+              Privacy Policy
+            </a>
           </div>
         </main>
       )}
@@ -1571,6 +1577,12 @@ export default function App() {
               >
                 Back to menu
               </button>
+              <a
+                href="https://srfrzabbas.github.io/snapblock/privacy.html"
+                className="text-[11px] font-medium text-slate-400 hover:text-slate-200 underline underline-offset-2 transition-colors"
+              >
+                Privacy Policy
+              </a>
             </div>
           </div>
         </div>

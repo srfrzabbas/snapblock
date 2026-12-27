@@ -2,6 +2,8 @@ package com.fixall.snapblock;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -182,6 +184,33 @@ public class MainActivity extends Activity {
             } catch (IOException e) {
                 return notFound();
             }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return openExternally(request.getUrl());
+        }
+
+        @SuppressWarnings("deprecation")
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            return openExternally(Uri.parse(url));
+        }
+
+        /** Keeps bundled app pages in the WebView and hands web links (e.g. Privacy Policy) to the browser. */
+        private boolean openExternally(Uri uri) {
+            if (uri == null) {
+                return false;
+            }
+            if ("https".equals(uri.getScheme()) && APP_HOST.equals(uri.getHost())) {
+                return false;
+            }
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (ActivityNotFoundException ignored) {
+                // No browser installed; stay on the current page.
+            }
+            return true;
         }
 
         private WebResourceResponse notFound() {
