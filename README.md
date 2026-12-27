@@ -9,6 +9,7 @@ A fast, tactile 8&times;8 block puzzle game for Android, built in Google AI Stud
 - Rechargeable 3&times;3 **Blast Bomb**
 - Combo streaks, sound effects, haptics, and particle effects
 - Fully offline: no internet permission, no ads, no analytics, no third-party SDKs
+- In-app Privacy Policy link on the title and pause screens (opens in the device browser)
 
 ## Project layout
 
@@ -16,9 +17,9 @@ A fast, tactile 8&times;8 block puzzle game for Android, built in Google AI Stud
 | --- | --- |
 | `web/` | Original AI Studio React + Vite + TypeScript source (exported from AI Studio) |
 | `android/` | Android WebView wrapper project (Java, AGP 9.0.1, compile/target SDK 36) |
-| `store-assets/` | Play Store icon and feature graphic |
+| `store-assets/` | Play Store icon, feature graphic and 1080&times;1920 phone screenshots |
 | `tools/` | HTML sources used to render the icon and feature graphic |
-| `docs/privacy.html` | Privacy policy published via GitHub Pages |
+| `docs/privacy.html` | Privacy policy published via GitHub Pages: <https://srfrzabbas.github.io/snapblock/privacy.html> |
 
 ## Building the Android app
 
@@ -56,3 +57,13 @@ every future update to SnapBlock on Google Play.
 - Minimum Android: 7.0 (API 24)
 - Target Android: 16 (API 36)
 - Permissions: `VIBRATE` only
+
+## Play Store release
+
+- Play Console app: **SnapBlock** under developer account **FixAll** (app ID `4976010282498299593`)
+- Closed testing track: **Closed testing - Alpha** (178 countries/regions, testers managed by the Google Group `testers-community@googlegroups.com`)
+- Store category: Game > Puzzle; target age: 13+; no ads; no data collected or shared; no advertising ID
+- Privacy policy: <https://srfrzabbas.github.io/snapblock/privacy.html>
+- Contact: <srfrzabbas@gmail.com>
+- First closed-testing release: `1.0.0 (1)` (versionCode `1`), submitted for Google review on 27 Dec 2026
+- New personal developer accounts must run a closed test with at least 12 testers opted in for 14 days before applying for production access
