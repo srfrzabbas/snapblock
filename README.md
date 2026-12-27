@@ -53,7 +53,7 @@ every future update to SnapBlock on Google Play.
 ## App identity
 
 - Application ID: `com.fixall.snapblock`
-- Version: `1.0.0` (versionCode `1`)
+- Version: `1.0.1` (versionCode `2`)
 - Minimum Android: 7.0 (API 24)
 - Target Android: 16 (API 36)
 - Permissions: `VIBRATE` only
@@ -66,4 +66,5 @@ every future update to SnapBlock on Google Play.
 - Privacy policy: <https://srfrzabbas.github.io/snapblock/privacy.html>
 - Contact: <srfrzabbas@gmail.com>
 - First closed-testing release: `1.0.0 (1)` (versionCode `1`), submitted for Google review on 27 Dec 2026
+- Hotfix: `1.0.1 (2)` (versionCode `2`) fixes a startup `NullPointerException` on newer Android releases by configuring the window after `setContentView()`
 - New personal developer accounts must run a closed test with at least 12 testers opted in for 14 days before applying for production access

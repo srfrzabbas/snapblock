@@ -39,18 +39,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        Window window = getWindow();
-        if (Build.VERSION.SDK_INT >= 30) {
-            Api30.setup(window);
-        } else {
-            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-            window.getDecorView().setSystemUiVisibility(flags);
-            window.setStatusBarColor(Color.TRANSPARENT);
-            window.setNavigationBarColor(Color.TRANSPARENT);
-        }
-
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BG_COLOR);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -101,6 +89,20 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+
+        // Configure the window after setContentView() so the decor view exists.
+        // Calling Window.getInsetsController() before that throws a NullPointerException on newer Android releases.
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            Api30.setup(window);
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            window.getDecorView().setSystemUiVisibility(flags);
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+        }
 
         if (savedInstanceState == null) {
             webView.loadUrl(START_URL);
@@ -256,7 +258,8 @@ public class MainActivity extends Activity {
             window.setNavigationBarColor(Color.TRANSPARENT);
             window.setStatusBarContrastEnforced(false);
             window.setNavigationBarContrastEnforced(false);
-            WindowInsetsController controller = window.getInsetsController();
+            View decor = window.getDecorView();
+            WindowInsetsController controller = decor != null ? decor.getWindowInsetsController() : null;
             if (controller != null) {
                 controller.setSystemBarsAppearance(
                         0,
