@@ -356,8 +356,8 @@ export function createNightHDRI(
   renderer: THREE.WebGLRenderer,
   themeId: ThemeId,
 ): { envMap: THREE.Texture; backgroundTex: THREE.CanvasTexture; dispose: () => void } {
-  const width = 1024;
-  const height = 512;
+  const width = 768;
+  const height = 384;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

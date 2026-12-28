@@ -61,6 +61,15 @@ import {
   type HintMove,
 } from './game/missions';
 import {
+  canShowPrivacyOptions,
+  initAds,
+  isNativeAdsActive,
+  maybeShowInterstitialBetweenGames,
+  openPrivacyOptionsForm,
+  showRewardedAdForRevive,
+  syncAdVolume,
+} from './game/ads';
+import {
   BLOCK_PALETTES,
   buildShowcaseBoard,
   generateSmartTray,
@@ -130,6 +139,7 @@ import {
 } from './game/types';
 
 type ActiveOverlay = 'none' | 'stages' | 'milestones';
+const EMPTY_NUMS: number[] = [];
 
 export default function App() {
   const initialData = useMemo(() => loadPersistedData(), []);
@@ -155,7 +165,7 @@ export default function App() {
   const [dealToken, setDealToken] = useState<number>(0);
 
   const [score, setScore] = useState<number>(0);
-  const [displayScore, setDisplayScore] = useState<number>(0);
+  const scoreTextRef = useRef<HTMLDivElement | null>(null);
   const [combo, setCombo] = useState<number>(0);
   const [comboGrace, setComboGrace] = useState<number>(0);
   const [linesCleared, setLinesCleared] = useState<number>(0);
@@ -203,20 +213,31 @@ export default function App() {
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const lastDragPosRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const dragOverlayRef = useRef<HTMLDivElement | null>(null);
+  const dragBoardRectRef = useRef<DOMRect | null>(null);
+  const dragLayoutRef = useRef<{ cellSize: number; gap: number }>({
+    cellSize: boardCellSize,
+    gap: boardGap,
+  });
+  dragLayoutRef.current = { cellSize: boardCellSize, gap: boardGap };
   const isDragging = drag !== null;
 
   const isFever = feverTurns > 0;
   const dailyDoneToday = persisted.dailyCompletedDates.includes(todayKey);
   const rankInfo = useMemo(() => getRankInfo(persisted.xp), [persisted.xp]);
   const displayScoreRef = useRef<number>(0);
+  const lastSnapVibeRef = useRef<number>(0);
 
-  // Smooth rolling score animation so big clears count up satisfyingly
+  // Smooth rolling score animation directly on DOM textContent (zero React re-renders during explosions)
   useEffect(() => {
     const startVal = displayScoreRef.current;
-    if (score === startVal) return;
+    if (score === startVal) {
+      if (scoreTextRef.current) scoreTextRef.current.textContent = score.toLocaleString();
+      return;
+    }
     if (score < startVal) {
       displayScoreRef.current = score;
-      setDisplayScore(score);
+      if (scoreTextRef.current) scoreTextRef.current.textContent = score.toLocaleString();
       return;
     }
     const startTime = performance.now();
@@ -227,7 +248,7 @@ export default function App() {
       const eased = 1 - Math.pow(1 - p, 3);
       const val = Math.round(startVal + (score - startVal) * eased);
       displayScoreRef.current = val;
-      setDisplayScore(val);
+      if (scoreTextRef.current) scoreTextRef.current.textContent = val.toLocaleString();
       if (p < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -261,11 +282,20 @@ export default function App() {
   const tDivider = isLight ? 'divide-slate-300/80 border-slate-300/80' : 'divide-slate-700/45 border-slate-700/45';
   const modalBg = isLight ? 'bg-white border-slate-300/80 text-slate-900' : 'bg-[#18233A] border-slate-700/70 text-white';
 
-  // Sync audio, music & haptics settings
+  const nativeAds = useMemo(() => isNativeAdsActive(), []);
+  const [adBusy, setAdBusy] = useState<boolean>(false);
+
+  // Initialize Google AdMob SDK on Android Play Store installs
+  useEffect(() => {
+    void initAds();
+  }, []);
+
+  // Sync audio, music, haptics & AdMob mute settings
   useEffect(() => {
     setSoundEnabled(persisted.soundEnabled);
     setMusicEnabled(persisted.musicEnabled);
     setHapticsEnabled(persisted.hapticsEnabled);
+    void syncAdVolume(!persisted.soundEnabled && !persisted.musicEnabled);
   }, [persisted.hapticsEnabled, persisted.musicEnabled, persisted.soundEnabled]);
 
   useEffect(() => {
@@ -392,6 +422,9 @@ export default function App() {
 
   const startNewGame = useCallback(
     (targetMode: GameMode, targetStage?: number) => {
+      if (gameState === 'GAME_OVER' || gameState === 'STAGE_CLEAR') {
+        void maybeShowInterstitialBetweenGames();
+      }
       clearTimers();
       setOverlay('none');
       effectsRef.current?.clear();
@@ -413,8 +446,8 @@ export default function App() {
       setTray(nextTray);
       setDealToken((t) => t + 1);
       setScore(0);
-      setDisplayScore(0);
       displayScoreRef.current = 0;
+      if (scoreTextRef.current) scoreTextRef.current.textContent = '0';
       setCombo(0);
       setComboGrace(0);
       setLinesCleared(0);
@@ -467,7 +500,7 @@ export default function App() {
         }));
       }
     },
-    [persisted.highestStage, todayKey, updatePersisted],
+    [gameState, persisted.bestScore, persisted.highestStage, todayKey, updatePersisted],
   );
 
   const resumeClassic = useCallback(() => {
@@ -483,8 +516,8 @@ export default function App() {
     setBoard(s.board);
     setTray(s.tray);
     setScore(s.score);
-    setDisplayScore(s.score);
     displayScoreRef.current = s.score;
+    if (scoreTextRef.current) scoreTextRef.current.textContent = s.score.toLocaleString();
     setCombo(s.combo);
     setComboGrace(s.comboGrace);
     setLinesCleared(s.linesCleared);
@@ -513,6 +546,9 @@ export default function App() {
   }, [persisted.bestScore, persisted.classicSession, startNewGame]);
 
   const goHome = useCallback(() => {
+    if (gameState === 'GAME_OVER' || gameState === 'STAGE_CLEAR') {
+      void maybeShowInterstitialBetweenGames();
+    }
     clearTimers();
     setOverlay('none');
     setBombArmed(false);
@@ -526,7 +562,7 @@ export default function App() {
     if (sb[1]?.[5]) sb[1][5] = { ...sb[1][5], star: true };
     if (sb[5]?.[2]) sb[5][2] = { ...sb[5][2], gem: true };
     setBoard(sb);
-  }, []);
+  }, [gameState]);
 
   const getCellCenter = useCallback((r: number, c: number) => {
     const el = boardRef.current;
@@ -623,8 +659,10 @@ export default function App() {
     setBoard(undoSnapshot.board);
     setTray(undoSnapshot.tray);
     setScore(undoSnapshot.score);
-    setDisplayScore(undoSnapshot.score);
     displayScoreRef.current = undoSnapshot.score;
+    if (scoreTextRef.current) {
+      scoreTextRef.current.textContent = undoSnapshot.score.toLocaleString();
+    }
     setCombo(undoSnapshot.combo);
     setComboGrace(undoSnapshot.comboGrace);
     setLinesCleared(undoSnapshot.linesCleared);
@@ -640,8 +678,17 @@ export default function App() {
     setSelectedTrayIndex(null);
   }, [gameState, undoCharges, undoSnapshot]);
 
-  const handleRevive = useCallback(() => {
-    if (reviveUsed) return;
+  const handleRevive = useCallback(async () => {
+    if (reviveUsed || adBusy) return;
+    if (nativeAds) {
+      setAdBusy(true);
+      const outcome = await showRewardedAdForRevive();
+      setAdBusy(false);
+      if (outcome === 'dismissed') {
+        showToast('Revive cancelled', 'Watch the full ad to continue.');
+        return;
+      }
+    }
     setReviveUsed(true);
     const nextBoard = cloneBoard(board);
     const centerCells: { r: number; c: number; color: BlockColor }[] = [];
@@ -680,7 +727,7 @@ export default function App() {
       }
     }
     effectsRef.current?.spawnText(mid.x, mid.y - 12, 'REVIVED!', '#FEF08A', 1.25);
-  }, [board, getCellCenter, reviveUsed, triggerShake]);
+  }, [adBusy, board, getCellCenter, nativeAds, reviveUsed, showToast, triggerShake]);
 
   const computeStars = (stg: typeof activeStage, finalScore: number): number => {
     const thresholds = stg.starThresholds ?? [0, 500, 1000];
@@ -1377,7 +1424,7 @@ export default function App() {
           previewClearCols: [],
         };
       }
-      const rect = el.getBoundingClientRect();
+      const rect = dragBoardRectRef.current ?? el.getBoundingClientRect();
       const pad = 10;
       const gap = rect.width < 320 ? 3 : 4;
       const cellSize = (rect.width - pad * 2 - gap * (BOARD_SIZE - 1)) / BOARD_SIZE;
@@ -1437,6 +1484,7 @@ export default function App() {
     pointerMovedRef.current = false;
     pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
     lastDragPosRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+    dragBoardRectRef.current = boardRef.current?.getBoundingClientRect() ?? null;
     setCameraPreset('top');
 
     const target = computeDragTarget(e.clientX, e.clientY, e.pointerType, piece);
@@ -1482,8 +1530,10 @@ export default function App() {
       if (
         nextTarget.isValid &&
         (nextTarget.targetRow !== current.targetRow ||
-          nextTarget.targetCol !== current.targetCol)
+          nextTarget.targetCol !== current.targetCol) &&
+        now - lastSnapVibeRef.current > 45
       ) {
+        lastSnapVibeRef.current = now;
         vibrateSoft();
       }
       const updated: DragState = {
@@ -1494,12 +1544,39 @@ export default function App() {
         ...nextTarget,
       };
       dragRef.current = updated;
-      setDrag(updated);
+
+      // Move the floating dragged piece directly on the GPU compositor layer (zero layout/React churn)
+      const overlayEl = dragOverlayRef.current;
+      if (overlayEl) {
+        const { cellSize, gap } = dragLayoutRef.current;
+        const scaleCell = Math.max(30, cellSize);
+        const width = current.piece.cols * scaleCell + (current.piece.cols - 1) * gap;
+        const height = current.piece.rows * scaleCell + (current.piece.rows - 1) * gap;
+        const touchLift =
+          e.pointerType === 'touch'
+            ? Math.max(78, scaleCell * 1.65 + current.piece.rows * scaleCell * 0.42)
+            : 0;
+        const tx = e.clientX - width / 2;
+        const ty = e.clientY - touchLift - height / 2;
+        overlayEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+      }
+
+      // Only trigger a React state update when the logical snap cell or validity changes
+      const snapChanged =
+        nextTarget.targetRow !== current.targetRow ||
+        nextTarget.targetCol !== current.targetCol ||
+        nextTarget.isValid !== current.isValid ||
+        nextTarget.previewClearRows.length !== current.previewClearRows.length ||
+        nextTarget.previewClearCols.length !== current.previewClearCols.length;
+      if (snapChanged) {
+        setDrag(updated);
+      }
     };
 
     const handleUp = () => {
       const current = dragRef.current;
       dragRef.current = null;
+      dragBoardRectRef.current = null;
       lastDragPosRef.current = null;
       threeRef.current?.setDragVelocity(0, 0);
       setDrag(null);
@@ -1520,6 +1597,7 @@ export default function App() {
 
     const handleCancel = () => {
       dragRef.current = null;
+      dragBoardRectRef.current = null;
       setDrag(null);
       pointerDownPosRef.current = null;
     };
@@ -1694,7 +1772,9 @@ export default function App() {
 
   return (
     <div
-      className={`relative h-[100dvh] w-full overflow-hidden select-none flex flex-col transition-colors duration-300 ${tPrimary}`}
+      className={`relative h-[100dvh] w-full overflow-hidden select-none flex flex-col transition-colors duration-300 ${
+        nativeAds ? 'pb-[60px]' : ''
+      } ${tPrimary}`}
       style={{ background: theme.backdrop }}
     >
       {/* Full-viewport Three.js WebGL 3D Engine (high-poly instanced PBR, Night HDRI, volumetric light, planar reflections, GPU particles, bloom & motion blur) */}
@@ -1707,8 +1787,8 @@ export default function App() {
         combo={combo}
         cameraPreset={cameraPreset}
         ghostCells={threeGhostCells}
-        previewClearRows={drag?.isValid ? drag.previewClearRows : []}
-        previewClearCols={drag?.isValid ? drag.previewClearCols : []}
+        previewClearRows={drag?.isValid ? drag.previewClearRows : EMPTY_NUMS}
+        previewClearCols={drag?.isValid ? drag.previewClearCols : EMPTY_NUMS}
         hintCells={hintCellList}
         bombHover={bombArmed ? bombHover : null}
         boardRectRef={boardRef}
@@ -1996,12 +2076,13 @@ export default function App() {
                   )}
                 </div>
                 <div
+                  ref={scoreTextRef}
                   className={`text-3xl sm:text-4xl font-extrabold tracking-tight leading-none tabular-nums ${
                     isFever ? 'text-amber-400' : tPrimary
                   }`}
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  {displayScore.toLocaleString()}
+                  {displayScoreRef.current.toLocaleString()}
                 </div>
                 {mode === 'classic' && bestAtRunStart > 0 && (
                   <div className="mt-1 w-24 h-1 rounded-full bg-black/25 overflow-hidden" title={`${toBestPct}% to best`}>
@@ -2546,22 +2627,32 @@ export default function App() {
       )}
 
       {/* FLOATING DRAG PIECE OVERLAY */}
-      {drag && floatingDragStyle && (
-        <div
-          className="fixed z-40 pointer-events-none"
-          style={{
-            left: floatingDragStyle.left,
-            top: floatingDragStyle.top,
-          }}
-        >
-          <PiecePreview
-            piece={drag.piece}
-            cellSize={floatingDragStyle.scaleCell}
-            gap={boardGap}
-            elevated
-          />
-        </div>
-      )}
+      {drag && floatingDragStyle && (() => {
+        const cur = dragRef.current ?? drag;
+        const scaleCell = floatingDragStyle.scaleCell;
+        const w = cur.piece.cols * scaleCell + (cur.piece.cols - 1) * boardGap;
+        const h = cur.piece.rows * scaleCell + (cur.piece.rows - 1) * boardGap;
+        const touchLift =
+          cur.pointerType === 'touch'
+            ? Math.max(78, scaleCell * 1.65 + cur.piece.rows * scaleCell * 0.42)
+            : 0;
+        return (
+          <div
+            ref={dragOverlayRef}
+            className="fixed left-0 top-0 z-40 pointer-events-none will-change-transform"
+            style={{
+              transform: `translate3d(${cur.clientX - w / 2}px, ${cur.clientY - touchLift - h / 2}px, 0)`,
+            }}
+          >
+            <PiecePreview
+              piece={cur.piece}
+              cellSize={scaleCell}
+              gap={boardGap}
+              elevated
+            />
+          </div>
+        );
+      })()}
 
       {/* STAGE PICKER OVERLAY */}
       {overlay === 'stages' && (
@@ -2745,6 +2836,16 @@ export default function App() {
                   {persisted.hapticsEnabled ? 'On' : 'Off'}
                 </span>
               </button>
+              {canShowPrivacyOptions() && (
+                <button
+                  type="button"
+                  onClick={() => void openPrivacyOptionsForm()}
+                  className="w-full py-2.5 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2.5">Ad privacy choices</span>
+                  <span className={`text-xs font-semibold ${tMuted}`}>Manage</span>
+                </button>
+              )}
               <div className="py-3">
                 <div className={`text-xs mb-2 ${tMuted}`}>Board theme</div>
                 <div className="grid grid-cols-4 gap-1.5">
@@ -2945,12 +3046,17 @@ export default function App() {
               {!reviveUsed && (
                 <button
                   type="button"
-                  onClick={handleRevive}
-                  className="w-full h-12 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => void handleRevive()}
+                  disabled={adBusy}
+                  className="w-full h-12 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] disabled:opacity-60 text-slate-950 font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   <Sparkles className="w-4 h-4" />
-                  Clear Center & Continue
+                  {adBusy
+                    ? 'Loading ad...'
+                    : nativeAds
+                      ? 'Watch Ad to Revive'
+                      : 'Clear Center & Continue'}
                 </button>
               )}
               <button

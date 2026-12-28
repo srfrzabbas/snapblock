@@ -11,7 +11,7 @@ A fast, tactile 8&times;8 block puzzle game for Android, built in Google AI Stud
 - Rechargeable power-ups: Rotate, Refresh, Blast Bomb and Undo
 - Double-score **Fever**, combo streaks, sound effects, haptics and particle effects
 - 4 board themes (Midnight, Emerald, Obsidian, Daylight), XP ranks and 8 unlockable Milestones
-- Fully offline: no internet permission, no ads, no analytics, no third-party SDKs
+- Fully offline: no internet permission, no active ads, no analytics, no third-party native SDKs
 - Self-hosted fonts bundled in the APK
 - In-app Privacy Policy link on the title and pause screens (opens in the device browser)
 
@@ -57,7 +57,7 @@ every future update to SnapBlock on Google Play.
 ## App identity
 
 - Application ID: `com.fixall.snapblock`
-- Version: `1.1.0` (versionCode `3`)
+- Version: `1.1.1` (versionCode `4`)
 - Minimum Android: 7.0 (API 24)
 - Target Android: 16 (API 36)
 - Permissions: `VIBRATE` only
@@ -72,4 +72,5 @@ every future update to SnapBlock on Google Play.
 - First closed-testing release: `1.0.0 (1)` (versionCode `1`), submitted for Google review on 27 Dec 2026
 - Hotfix: `1.0.1 (2)` (versionCode `2`) fixes a startup `NullPointerException` on newer Android releases by configuring the window after `setContentView()`
 - Major update: `1.1.0 (3)` (versionCode `3`) rebuilds the game from the latest AI Studio export: Three.js 3D orbital stage, Plasma Laser Bricks, 12 Adventure stages, Daily Challenge, 4 themes, XP ranks and Milestones. Refreshed store icon, feature graphic and 5 phone screenshots; launcher icon now matches the 3D cube emblem
+- Performance update: `1.1.1 (4)` (versionCode `4`) from the 28 Dec 2026 AI Studio export: lighter Three.js shaders/geometries, adaptive quality step-down, skipped floor reflections during overhead play, cached glow sprites, GPU-only drag overlay, DOM score roll, reduced podium/ring tilt during play, and AdMob hooks (web-test defaults). The custom WebView shell does not embed the Capacitor AdMob native plugin, so ads stay inactive and the game remains offline with no ads
 - New personal developer accounts must run a closed test with at least 12 testers opted in for 14 days before applying for production access

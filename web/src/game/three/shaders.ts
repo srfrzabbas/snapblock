@@ -33,21 +33,6 @@ export function createVolumetricBeamMaterial(colorHex: number, opacity = 0.22): 
       varying vec3 vNormalView;
       varying vec3 vViewPos;
 
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-      }
-
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-
       void main() {
         vec3 viewDir = normalize(vViewPos);
         float fresnel = pow(abs(dot(vNormalView, viewDir)), 1.65);
@@ -55,13 +40,13 @@ export function createVolumetricBeamMaterial(colorHex: number, opacity = 0.22): 
         // Soft vertical fade from emitter tip (top vUv.y=1) down into floor fog
         float vertical = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
 
-        // Animated volumetric haze streaks
-        float n1 = noise(vec2(vUv.x * 7.0 + uTime * 0.09, vUv.y * 3.5 - uTime * 0.16));
-        float n2 = noise(vec2(vUv.x * 13.0 - uTime * 0.06, vUv.y * 6.0 - uTime * 0.22));
-        float haze = 0.62 + 0.38 * (n1 * 0.6 + n2 * 0.4);
+        // Fast animated volumetric haze waves (no expensive per-pixel value noise)
+        float w1 = 0.5 + 0.5 * sin(vUv.x * 18.8495 + uTime * 0.42 + vUv.y * 6.0);
+        float w2 = 0.5 + 0.5 * cos(vUv.x * 31.4159 - uTime * 0.31 - vUv.y * 9.0);
+        float haze = 0.64 + 0.36 * (w1 * 0.6 + w2 * 0.4);
 
         // Subtle god-ray radial striations
-        float rays = 0.78 + 0.22 * sin(vUv.x * 37.699 + uTime * 0.35);
+        float rays = 0.8 + 0.2 * sin(vUv.x * 37.699 + uTime * 0.35);
 
         float alpha = uOpacity * fresnel * vertical * haze * rays;
         gl_FragColor = vec4(uColor * (1.0 + fresnel * 0.45), alpha);
@@ -70,7 +55,7 @@ export function createVolumetricBeamMaterial(colorHex: number, opacity = 0.22): 
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
 }
 

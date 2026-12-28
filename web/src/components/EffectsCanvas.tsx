@@ -137,6 +137,30 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
 
+  const spriteCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
+
+  const getGlowSprite = (color: string): HTMLCanvasElement => {
+    const cache = spriteCacheRef.current;
+    const existing = cache.get(color);
+    if (existing) return existing;
+    const size = 128;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    if (octx) {
+      const grad = octx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.28, '#FFF7CC');
+      grad.addColorStop(0.58, color);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, size, size);
+    }
+    if (cache.size < 24) cache.set(color, off);
+    return off;
+  };
+
   const ensureLoop = () => {
     if (rafRef.current !== null) return;
     lastTimeRef.current = performance.now();
@@ -156,12 +180,14 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTimeRef.current) / 1000));
       lastTimeRef.current = now;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;
-      if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
-        canvas.width = Math.round(cw * dpr);
-        canvas.height = Math.round(ch * dpr);
+      const dpr = cw < 768 ? 1 : Math.min(window.devicePixelRatio || 1, 1.25);
+      const targetW = Math.round(cw * dpr);
+      const targetH = Math.round(ch * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -218,15 +244,8 @@ export const EffectsCanvas = forwardRef<EffectsHandle>(function EffectsCanvas(
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = alpha;
-        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, radius);
-        grad.addColorStop(0, '#FFFFFF');
-        grad.addColorStop(0.28, '#FFF7CC');
-        grad.addColorStop(0.58, f.color);
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
-        ctx.fill();
+        const sprite = getGlowSprite(f.color);
+        ctx.drawImage(sprite, f.x - radius, f.y - radius, radius * 2, radius * 2);
 
         // Crisp 4-point starburst flare during initial peak
         if (p < 0.65) {

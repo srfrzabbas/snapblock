@@ -46,12 +46,12 @@ export function createHighPolyBlockGeometry(size = 0.9): THREE.BufferGeometry {
   const shape = createRoundedSquareShape(coreHalf, coreHalf * 0.24);
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth,
-    steps: 2,
-    curveSegments: 16,
+    steps: 1,
+    curveSegments: 8,
     bevelEnabled: true,
     bevelThickness: bevel * 0.98,
     bevelSize: bevel,
-    bevelSegments: 6,
+    bevelSegments: 3,
   });
 
   // Rotate so extrusion axis stands upright along +Y (board sits in XZ plane)
@@ -83,11 +83,11 @@ export function createSocketGeometry(size = 0.92): THREE.BufferGeometry {
   const shape = createRoundedSquareShape(size * 0.44, size * 0.08);
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: 0.05,
-    curveSegments: 8,
+    curveSegments: 4,
     bevelEnabled: true,
     bevelThickness: 0.025,
     bevelSize: 0.025,
-    bevelSegments: 3,
+    bevelSegments: 2,
   });
   geo.center();
   geo.rotateX(-Math.PI / 2);
@@ -131,7 +131,7 @@ export function createStarGeometry(outerR = 0.26, innerR = 0.115): THREE.BufferG
     bevelEnabled: true,
     bevelThickness: 0.035,
     bevelSize: 0.025,
-    bevelSegments: 3,
+    bevelSegments: 2,
   });
   geo.center();
   geo.computeVertexNormals();
@@ -180,11 +180,11 @@ export function createIceShellGeometry(size = 0.97): THREE.BufferGeometry {
   const shape = createRoundedSquareShape(size * 0.44, size * 0.1);
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: size * 0.7,
-    curveSegments: 8,
+    curveSegments: 4,
     bevelEnabled: true,
     bevelThickness: 0.065,
     bevelSize: 0.055,
-    bevelSegments: 3,
+    bevelSegments: 2,
   });
   geo.center();
   geo.rotateX(-Math.PI / 2);
@@ -252,11 +252,11 @@ export function createArenaPlinthGroup(
 
   const rimGeo = new THREE.ExtrudeGeometry(outerShape, {
     depth: 0.44,
-    curveSegments: 16,
+    curveSegments: 8,
     bevelEnabled: true,
     bevelThickness: 0.09,
     bevelSize: 0.08,
-    bevelSegments: 4,
+    bevelSegments: 2,
   });
   rimGeo.center();
   rimGeo.rotateX(-Math.PI / 2);
@@ -272,11 +272,11 @@ export function createArenaPlinthGroup(
   const bedShape = createRoundedSquareShape(outerSpan * 0.49, 0.45);
   const bedGeo = new THREE.ExtrudeGeometry(bedShape, {
     depth: 0.24,
-    curveSegments: 12,
+    curveSegments: 6,
     bevelEnabled: true,
     bevelThickness: 0.04,
     bevelSize: 0.04,
-    bevelSegments: 2,
+    bevelSegments: 1,
   });
   bedGeo.center();
   bedGeo.rotateX(-Math.PI / 2);
@@ -295,11 +295,11 @@ export function createArenaPlinthGroup(
 
   const railGeo = new THREE.ExtrudeGeometry(railOuter, {
     depth: 0.07,
-    curveSegments: 12,
+    curveSegments: 6,
     bevelEnabled: true,
     bevelThickness: 0.02,
     bevelSize: 0.015,
-    bevelSegments: 2,
+    bevelSegments: 1,
   });
   railGeo.center();
   railGeo.rotateX(-Math.PI / 2);
@@ -313,11 +313,11 @@ export function createArenaPlinthGroup(
   const capShape = createRoundedSquareShape(0.24, 0.07);
   const capGeo = new THREE.ExtrudeGeometry(capShape, {
     depth: 0.16,
-    curveSegments: 8,
+    curveSegments: 5,
     bevelEnabled: true,
     bevelThickness: 0.045,
     bevelSize: 0.045,
-    bevelSegments: 3,
+    bevelSegments: 2,
   });
   capGeo.center();
   capGeo.rotateX(-Math.PI / 2);

@@ -277,9 +277,20 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.14;
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-      renderer.shadowMap.enabled = !isSoftwareGl;
+      const isMobileOrLight =
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(pointer: coarse)').matches ||
+          (navigator.hardwareConcurrency ?? 8) <= 4);
+      const targetDpr = isSoftwareGl
+        ? 1
+        : isMobileOrLight
+          ? 1
+          : Math.min(window.devicePixelRatio || 1, 1.35);
+      renderer.setPixelRatio(targetDpr);
+      renderer.shadowMap.enabled = !isSoftwareGl && !isMobileOrLight;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = !isSoftwareGl && !isMobileOrLight;
       renderer.setSize(mount.clientWidth || window.innerWidth, mount.clientHeight || window.innerHeight);
       mount.appendChild(renderer.domElement);
 
@@ -294,7 +305,7 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       let hdri = createNightHDRI(renderer, propsRef.current.themeId);
       scene.environment = hdri.envMap;
       scene.background = hdri.backgroundTex;
-      scene.backgroundBlurriness = 0.08;
+      scene.backgroundBlurriness = 0;
 
       const camera = new THREE.PerspectiveCamera(
         40,
@@ -312,7 +323,7 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.35);
       keyLight.position.set(9, 18, 10);
       keyLight.castShadow = !isSoftwareGl;
-      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.mapSize.set(512, 512);
       keyLight.shadow.camera.near = 2;
       keyLight.shadow.camera.far = 42;
       keyLight.shadow.camera.left = -9;
@@ -430,11 +441,11 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       arenaGroup.add(blocksInst);
 
       // GPU-instanced ghost preview blocks (up to 16 cells)
-      const ghostMat = new THREE.MeshPhysicalMaterial({
+      const ghostMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         transparent: true,
         opacity: 0.42,
-        roughness: 0.12,
+        roughness: 0.16,
         metalness: 0.1,
         emissive: 0x38bdf8,
         emissiveIntensity: 0.9,
@@ -489,14 +500,12 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
 
       // GPU-instanced transmissive/crystalline ice shell for 2-hit frozen cells
       const iceGeo = createIceShellGeometry(0.95);
-      const iceMat = new THREE.MeshPhysicalMaterial({
+      const iceMat = new THREE.MeshStandardMaterial({
         color: 0xe0f2fe,
         transparent: true,
         opacity: 0.56,
-        roughness: 0.08,
-        metalness: 0.05,
-        clearcoat: 1.0,
-        ior: 1.45,
+        roughness: 0.12,
+        metalness: 0.1,
         emissive: 0x7dd3fc,
         emissiveIntensity: 0.45,
         depthWrite: false,
@@ -507,13 +516,13 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       arenaGroup.add(iceInst);
 
       // Planar Reflection Deck directly below the arena plinth
-      const mirrorGeo = new THREE.CircleGeometry(30, 64);
+      const mirrorGeo = new THREE.CircleGeometry(30, 36);
       let reflector: Reflector | null = null;
-      if (!isSoftwareGl) {
+      if (!isSoftwareGl && !isMobileOrLight) {
         reflector = new Reflector(mirrorGeo, {
           clipBias: 0.004,
-          textureWidth: Math.min(1024, Math.floor((mount.clientWidth || 800) * 0.75)),
-          textureHeight: Math.min(1024, Math.floor((mount.clientHeight || 600) * 0.75)),
+          textureWidth: Math.min(512, Math.max(256, Math.floor((mount.clientWidth || 800) * 0.5))),
+          textureHeight: Math.min(512, Math.max(256, Math.floor((mount.clientHeight || 600) * 0.5))),
           color: initColors.reflector,
         });
         reflector.rotation.x = -Math.PI / 2;
@@ -523,19 +532,17 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
 
       // Smoked obsidian PBR glass overlay (sits +0.015 above reflector to avoid Z-fighting)
       const floorOverlayGeo = new THREE.PlaneGeometry(60, 60);
-      const floorOverlayMat = new THREE.MeshPhysicalMaterial({
+      const floorOverlayMat = new THREE.MeshStandardMaterial({
         color: initColors.glass,
         map: floorTex.albedoMap,
         normalMap: floorTex.normalMap,
-        normalScale: new THREE.Vector2(0.4, 0.4),
+        normalScale: new THREE.Vector2(0.35, 0.35),
         roughnessMap: floorTex.roughnessMap,
-        roughness: isSoftwareGl ? 0.14 : 0.22,
-        metalness: 0.65,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        transparent: !isSoftwareGl,
-        opacity: isSoftwareGl ? 1.0 : 0.56,
-        envMapIntensity: 1.6,
+        roughness: isSoftwareGl || isMobileOrLight ? 0.16 : 0.24,
+        metalness: 0.68,
+        transparent: !isSoftwareGl && !isMobileOrLight,
+        opacity: isSoftwareGl || isMobileOrLight ? 1.0 : 0.62,
+        envMapIntensity: 1.5,
       });
       const floorOverlay = new THREE.Mesh(floorOverlayGeo, floorOverlayMat);
       floorOverlay.rotation.x = -Math.PI / 2;
@@ -546,11 +553,10 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       // GPU-instanced distant architectural crystal monolith skyline (for planar reflections & depth)
       const monolithCount = 34;
       const monolithGeo = new THREE.CylinderGeometry(0.55, 0.9, 1, 6);
-      const monolithMat = new THREE.MeshPhysicalMaterial({
+      const monolithMat = new THREE.MeshStandardMaterial({
         color: initColors.monolith,
         metalness: 0.72,
         roughness: 0.28,
-        clearcoat: 0.5,
       });
       const monolithInst = new THREE.InstancedMesh(monolithGeo, monolithMat, monolithCount);
       for (let i = 0; i < monolithCount; i++) {
@@ -569,7 +575,7 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       scene.add(monolithInst);
 
       // Volumetric light cones sweeping across the jewel board
-      const beamGeo = new THREE.ConeGeometry(6.2, 22, 32, 1, true);
+      const beamGeo = new THREE.ConeGeometry(6.2, 22, 20, 1, true);
       beamGeo.translate(0, -11, 0);
       const beamMatA = createVolumetricBeamMaterial(initColors.beamA, 0.16);
       const beamMatB = createVolumetricBeamMaterial(initColors.beamB, 0.13);
@@ -591,14 +597,14 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       scene.add(beamC);
 
       // Twin counter-rotating orbital energy rings encircling the floating arena plinth
-      const outerRingGeo = new THREE.TorusGeometry(6.35, 0.055, 16, 128);
+      const outerRingGeo = new THREE.TorusGeometry(6.35, 0.055, 10, 64);
       outerRingGeo.rotateX(Math.PI / 2);
       const outerRingMat = createOrbitalRingMaterial(initColors.accent);
       const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
       outerRing.position.y = 0.05;
       scene.add(outerRing);
 
-      const innerRingGeo = new THREE.TorusGeometry(5.55, 0.04, 16, 96);
+      const innerRingGeo = new THREE.TorusGeometry(5.55, 0.04, 10, 56);
       innerRingGeo.rotateX(Math.PI / 2);
       const innerRingMat = createOrbitalRingMaterial(initColors.beamB);
       innerRingMat.uniforms.uSpeed.value = -1.5;
@@ -610,27 +616,26 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       const eqCount = 16;
       const eqGeo = new THREE.CylinderGeometry(0.14, 0.2, 1, 6);
       eqGeo.translate(0, 0.5, 0);
-      const eqMat = new THREE.MeshPhysicalMaterial({
+      const eqMat = new THREE.MeshStandardMaterial({
         color: initColors.accent,
         emissive: initColors.accent,
-        emissiveIntensity: 1.45,
+        emissiveIntensity: 1.4,
         metalness: 0.45,
-        roughness: 0.14,
-        clearcoat: 1.0,
+        roughness: 0.16,
       });
       const eqInst = new THREE.InstancedMesh(eqGeo, eqMat, eqCount);
       eqInst.frustumCulled = false;
       scene.add(eqInst);
 
       // Flowing night aurora curtain encircling the upper horizon
-      const auroraGeo = new THREE.CylinderGeometry(27, 30, 12, 64, 8, true);
+      const auroraGeo = new THREE.CylinderGeometry(27, 30, 12, 36, 4, true);
       const auroraMat = createAuroraRibbonMaterial(initColors.beamA, initColors.beamB);
       const auroraMesh = new THREE.Mesh(auroraGeo, auroraMat);
       auroraMesh.position.y = 8.5;
       scene.add(auroraMesh);
 
       // Expanding 3D shockwave torus ring gliding across the planar mirror deck on big clears
-      const shockGeo = new THREE.TorusGeometry(1, 0.09, 14, 96);
+      const shockGeo = new THREE.TorusGeometry(1, 0.09, 10, 64);
       shockGeo.rotateX(Math.PI / 2);
       const shockMat = new THREE.MeshBasicMaterial({
         color: 0xfde047,
@@ -644,7 +649,7 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       scene.add(shockMesh);
 
       // Pool of 6 volumetric 3D plasma laser beam meshes for chain-reaction line slices
-      const laserBeamGeo = new THREE.CylinderGeometry(0.22, 0.22, BOARD_SPAN + 4.4, 16, 1, false);
+      const laserBeamGeo = new THREE.CylinderGeometry(0.22, 0.22, BOARD_SPAN + 4.4, 10, 1, false);
       laserBeamGeo.rotateZ(Math.PI / 2);
       const laserBeams3D = Array.from({ length: 6 }, () => {
         const mat = new THREE.MeshBasicMaterial({
@@ -722,16 +727,19 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       let motionBlurPass: ShaderPass | null = null;
 
       if (!isSoftwareGl) {
+        const initW = mount.clientWidth || window.innerWidth;
+        const initH = Math.max(1, mount.clientHeight || window.innerHeight);
         composer = new EffectComposer(renderer);
         composer.addPass(new RenderPass(scene, camera));
         bloomPass = new UnrealBloomPass(
-          new THREE.Vector2(mount.clientWidth || window.innerWidth, mount.clientHeight || window.innerHeight),
-          0.38,
-          0.55,
-          0.74,
+          new THREE.Vector2(Math.max(1, Math.floor(initW * 0.5)), Math.max(1, Math.floor(initH * 0.5))),
+          0.36,
+          0.52,
+          0.76,
         );
         composer.addPass(bloomPass);
         motionBlurPass = new ShaderPass(MotionBlurShader);
+        motionBlurPass.enabled = false;
         composer.addPass(motionBlurPass);
         composer.addPass(new OutputPass());
       }
@@ -837,17 +845,58 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       };
       window.addEventListener('pointermove', onPointerMove, { passive: true });
 
+      let cachedBoardRect: DOMRect | null = null;
+      let boardRectDirty = true;
+      let cachedViewportW = mount.clientWidth || window.innerWidth;
+      let cachedViewportH = Math.max(1, mount.clientHeight || window.innerHeight);
+      const invalidateBoardRect = () => {
+        boardRectDirty = true;
+      };
+
       const onResize = () => {
         const w = mount.clientWidth || window.innerWidth;
         const h = Math.max(1, mount.clientHeight || window.innerHeight);
+        cachedViewportW = w;
+        cachedViewportH = h;
+        boardRectDirty = true;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        if (composer) composer.setSize(w, h);
-        if (bloomPass) bloomPass.resolution.set(w, h);
-        pMat.uniforms.uPixelRatio.value = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+        if (composer) {
+          composer.setSize(w, h);
+          if (bloomPass) {
+            bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.42)), Math.max(1, Math.floor(h * 0.42)));
+          }
+        }
+        pMat.uniforms.uPixelRatio.value = isSoftwareGl
+          ? 1
+          : isMobileOrLight
+            ? 1
+            : Math.min(window.devicePixelRatio || 1, 1.35);
       };
       window.addEventListener('resize', onResize);
+      window.addEventListener('scroll', invalidateBoardRect, { passive: true });
+
+      const resizeObserver =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(() => {
+              boardRectDirty = true;
+            })
+          : null;
+      if (propsRef.current.boardRectRef.current && resizeObserver) {
+        resizeObserver.observe(propsRef.current.boardRectRef.current);
+      }
+
+      // Pause rendering when browser tab is hidden
+      let pageHidden = typeof document !== 'undefined' ? document.hidden : false;
+      const onVisibilityChange = () => {
+        pageHidden = document.hidden;
+        if (!pageHidden) {
+          lastTime = performance.now();
+          boardRectDirty = true;
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
 
       // Pre-warm shaders on real GPUs
       if (!isSoftwareGl) {
@@ -893,6 +942,32 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
       let lookY = 0;
       let lookZ = 0;
       let lastTime = performance.now();
+      let lastGameState: GameState = propsRef.current.gameState;
+      let lastObservedBoardEl: HTMLDivElement | null = propsRef.current.boardRectRef.current;
+
+      // Pre-allocated zero-GC masks updated only when prop references change
+      const previewRowMask = new Uint8Array(BOARD_SIZE);
+      const previewColMask = new Uint8Array(BOARD_SIZE);
+      const hintMask = new Uint8Array(BOARD_SIZE * BOARD_SIZE);
+      let lastPreviewRowsRef: number[] | null = null;
+      let lastPreviewColsRef: number[] | null = null;
+      let lastHintCellsRef: string[] | null = null;
+      let lastGhostRef: ThreeGhostCell[] | null = null;
+      let lastBoardRef: Board | null = null;
+      let lastBombHoverRef: { r: number; c: number } | null = null;
+      let lastFeverState = propsRef.current.isFever;
+      let lastGhostCount = 0;
+      let blocksAnimating = true;
+      let lastBlockCount = 0;
+      let lastGemCount = 0;
+      let lastStarCount = 0;
+      let lastLaserCoreCount = 0;
+      let lastIceCount = 0;
+
+      // Adaptive performance guard — mobile/light devices start in fast Tier 1 right away
+      let slowFrameCount = 0;
+      let perfTier = isMobileOrLight ? 1 : 0; // 0 = full, 1 = no reflector/shadows, 2 = direct render (no composer)
+      let lastFrameStart = performance.now();
 
       const updateThemeResources = (nextTheme: ThemeId) => {
         const tc = getThemeColors(nextTheme);
@@ -921,12 +996,69 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
 
       const tick = () => {
         if (disposed) return;
+        if (pageHidden) {
+          if (isSoftwareGl) frameId = window.setTimeout(tick, 250);
+          else frameId = requestAnimationFrame(tick);
+          return;
+        }
         const now = performance.now();
+        const rawDtMs = now - lastFrameStart;
+        lastFrameStart = now;
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
         elapsedTime += dt;
 
+        // Fast adaptive quality step-down so frames stay locked near 60fps
+        if (!isSoftwareGl && perfTier < 2 && rawDtMs > 0 && rawDtMs < 200) {
+          if (rawDtMs > 22) {
+            slowFrameCount++;
+            if (slowFrameCount > 24) {
+              slowFrameCount = 0;
+              if (perfTier === 0) {
+                perfTier = 1;
+                if (reflector) reflector.visible = false;
+                renderer.shadowMap.enabled = false;
+                keyLight.castShadow = false;
+              } else if (perfTier === 1) {
+                perfTier = 2;
+                renderer.setPixelRatio(1);
+                if (composer) {
+                  composer = null;
+                }
+                floorOverlayMat.transparent = false;
+                floorOverlayMat.opacity = 1.0;
+                renderer.shadowMap.enabled = false;
+                keyLight.castShadow = false;
+              }
+            }
+          } else if (slowFrameCount > 0) {
+            slowFrameCount = Math.max(0, slowFrameCount - 1);
+          }
+        }
+
         const p = propsRef.current;
+
+        // Skip expensive full-scene planar Reflector pass during overhead 'top' play (not visible behind plinth)
+        if (reflector) {
+          const showReflector =
+            perfTier === 0 && (p.gameState === 'TITLE_MENU' || p.cameraPreset !== 'top');
+          if (reflector.visible !== showReflector) {
+            reflector.visible = showReflector;
+            floorOverlayMat.transparent = showReflector;
+            floorOverlayMat.opacity = showReflector ? 0.62 : 1.0;
+          }
+        }
+
+        if (p.boardRectRef.current !== lastObservedBoardEl) {
+          if (lastObservedBoardEl && resizeObserver) resizeObserver.unobserve(lastObservedBoardEl);
+          lastObservedBoardEl = p.boardRectRef.current;
+          if (lastObservedBoardEl && resizeObserver) resizeObserver.observe(lastObservedBoardEl);
+          boardRectDirty = true;
+        }
+        if (p.gameState !== lastGameState) {
+          lastGameState = p.gameState;
+          boardRectDirty = true;
+        }
 
         // Swap HDRI & theme colors smoothly when user switches theme
         if (p.themeId !== prevThemeRef.current) {
@@ -983,8 +1115,9 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
         outerRingMat.uniforms.uSpeed.value = speedMult * 0.85;
         outerRingMat.uniforms.uColor.value.lerp(_color.setHex(p.isFever ? 0xfbbf24 : tc.accent), Math.min(1, dt * 5));
         innerRingMat.uniforms.uSpeed.value = -speedMult * 1.45;
-        outerRing.rotation.z = Math.sin(elapsedTime * 0.35) * 0.08;
-        innerRing.rotation.x = Math.cos(elapsedTime * 0.42) * 0.1;
+        const ringTiltScale = p.gameState === 'PLAYING' && p.cameraPreset !== 'cinema' ? 0.35 : 1.0;
+        outerRing.rotation.z = Math.sin(elapsedTime * 0.35) * 0.08 * ringTiltScale;
+        innerRing.rotation.x = Math.cos(elapsedTime * 0.42) * 0.1 * ringTiltScale;
 
         auroraMat.uniforms.uIntensity.value = p.themeId === 'daylight'
           ? 0.06
@@ -1077,18 +1210,24 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
           targetLookY = -0.35;
           targetLookZ = 0;
         } else if (p.cameraPreset === 'tilt') {
-          const ang = Math.sin(elapsedTime * 0.28) * 0.22 + pointerNdcX * 0.35;
-          targetX = Math.sin(ang) * 10.5;
-          targetY = 7.4 - pointerNdcY * 0.8;
-          targetZ = Math.cos(ang) * 10.5;
+          const ang = Math.sin(elapsedTime * 0.2) * 0.08 + pointerNdcX * 0.12;
+          targetX = Math.sin(ang) * 6.2;
+          targetY = 10.6 - pointerNdcY * 0.25;
+          targetZ = Math.cos(ang) * 6.2;
           targetLookX = 0;
-          targetLookY = -0.2;
+          targetLookY = -0.1;
           targetLookZ = 0;
         } else {
-          // Exact pixel-aligned overhead camera matched to boardRef bounding rect
-          const rect = p.boardRectRef.current?.getBoundingClientRect();
-          const vw = mount.clientWidth || window.innerWidth;
-          const vh = Math.max(1, mount.clientHeight || window.innerHeight);
+          // Exact pixel-aligned overhead camera matched to cached boardRef bounding rect
+          if (boardRectDirty || !cachedBoardRect) {
+            cachedBoardRect = p.boardRectRef.current?.getBoundingClientRect() ?? null;
+            if (cachedBoardRect && cachedBoardRect.width > 40) {
+              boardRectDirty = false;
+            }
+          }
+          const rect = cachedBoardRect;
+          const vw = cachedViewportW;
+          const vh = cachedViewportH;
           if (rect && rect.width > 40 && rect.height > 40) {
             const innerBoardPx = Math.max(40, rect.width - 20);
             const fovRad = THREE.MathUtils.degToRad(camera.fov);
@@ -1102,8 +1241,9 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
             const worldPerPx = visibleWorldH / vh;
             targetLookX = -(rectCenterX - vw * 0.5) * worldPerPx;
             targetLookZ = -(rectCenterY - vh * 0.5) * worldPerPx;
-            targetX = targetLookX + pointerNdcX * 0.18;
-            targetZ = targetLookZ + 1.55 + pointerNdcY * 0.16;
+            // Subtle fixed forward offset keeps 3D cube bevels visible without heavy podium tilt or drag wobble
+            targetX = targetLookX + pointerNdcX * 0.04;
+            targetZ = targetLookZ + 0.72 + pointerNdcY * 0.03;
           }
         }
 
@@ -1123,162 +1263,257 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
         camera.position.set(camX + kickX, camY + kickY, camZ);
         camera.lookAt(lookX, lookY, lookZ);
 
-        // Update GPU-instanced blocks, gems, stars, ice shells & ghost previews
-        const previewRows = new Set(p.previewClearRows);
-        const previewCols = new Set(p.previewClearCols);
-        const hintSet = new Set(p.hintCells);
-
-        let blockCount = 0;
-        let gemCount = 0;
-        let starCount = 0;
-        let laserCoreCount = 0;
-        let iceCount = 0;
-
-        for (let r = 0; r < BOARD_SIZE; r++) {
-          for (let c = 0; c < BOARD_SIZE; c++) {
-            const idx = r * BOARD_SIZE + c;
-            const cell = p.board[r]?.[c];
-            if (!cell) {
-              prevStamp[idx] = -1;
-              cellAnimScale[idx] = 1;
-              continue;
+        const previewRowsChanged = p.previewClearRows !== lastPreviewRowsRef;
+        if (previewRowsChanged) {
+          lastPreviewRowsRef = p.previewClearRows;
+          previewRowMask.fill(0);
+          for (let i = 0; i < p.previewClearRows.length; i++) {
+            const r = p.previewClearRows[i];
+            if (r >= 0 && r < BOARD_SIZE) previewRowMask[r] = 1;
+          }
+        }
+        const previewColsChanged = p.previewClearCols !== lastPreviewColsRef;
+        if (previewColsChanged) {
+          lastPreviewColsRef = p.previewClearCols;
+          previewColMask.fill(0);
+          for (let i = 0; i < p.previewClearCols.length; i++) {
+            const c = p.previewClearCols[i];
+            if (c >= 0 && c < BOARD_SIZE) previewColMask[c] = 1;
+          }
+        }
+        const hintChanged = p.hintCells !== lastHintCellsRef;
+        if (hintChanged) {
+          lastHintCellsRef = p.hintCells;
+          hintMask.fill(0);
+          for (let i = 0; i < p.hintCells.length; i++) {
+            const key = p.hintCells[i];
+            const comma = key.indexOf(',');
+            if (comma > 0) {
+              const hr = key.charCodeAt(0) - 48;
+              const hc = key.charCodeAt(comma + 1) - 48;
+              if (hr >= 0 && hr < BOARD_SIZE && hc >= 0 && hc < BOARD_SIZE) {
+                hintMask[hr * BOARD_SIZE + hc] = 1;
+              }
             }
+          }
+        }
 
-            if (cell.stamp !== undefined && cell.stamp !== prevStamp[idx]) {
-              prevStamp[idx] = cell.stamp;
-              cellAnimScale[idx] = 1.24;
-            } else {
-              cellAnimScale[idx] = THREE.MathUtils.damp(cellAnimScale[idx], 1.0, 14, dt);
-            }
+        const boardChanged = p.board !== lastBoardRef;
+        if (boardChanged) {
+          lastBoardRef = p.board;
+          if (!isSoftwareGl && perfTier === 0) {
+            renderer.shadowMap.needsUpdate = true;
+          }
+        }
+        const bombChanged = p.bombHover !== lastBombHoverRef;
+        if (bombChanged) lastBombHoverRef = p.bombHover;
+        const feverChanged = p.isFever !== lastFeverState;
+        if (feverChanged) lastFeverState = p.isFever;
 
-            const [wx, wz] = cellToWorld(r, c);
-            const willClear = previewRows.has(r) || previewCols.has(c);
-            const inBomb =
-              p.bombHover !== null &&
-              Math.abs(r - p.bombHover.r) <= 1 &&
-              Math.abs(c - p.bombHover.c) <= 1;
-            const isHint = hintSet.has(`${r},${c}`);
+        const hasLiveFx =
+          p.isFever ||
+          p.previewClearRows.length > 0 ||
+          p.previewClearCols.length > 0 ||
+          lastGemCount > 0 ||
+          lastStarCount > 0 ||
+          lastLaserCoreCount > 0;
+        const blocksDirty =
+          boardChanged ||
+          previewRowsChanged ||
+          previewColsChanged ||
+          hintChanged ||
+          bombChanged ||
+          feverChanged ||
+          blocksAnimating ||
+          hasLiveFx;
 
-            const lift = willClear ? 0.14 + Math.sin(elapsedTime * 14) * 0.05 : inBomb ? 0.1 : 0;
-            const sc = cellAnimScale[idx];
-            const hScale = cell.ice === 2 ? 0.85 : 1.0;
+        if (blocksDirty) {
+          let blockCount = 0;
+          let gemCount = 0;
+          let starCount = 0;
+          let laserCoreCount = 0;
+          let iceCount = 0;
+          let stillAnimating = false;
 
-            _pos.set(wx, BLOCK_BASE_Y + lift, wz);
-            _quat.identity();
-            _scale.set(sc, sc * hScale, sc);
-            _mat4.compose(_pos, _quat, _scale);
-            blocksInst.setMatrixAt(blockCount, _mat4);
+          for (let r = 0; r < BOARD_SIZE; r++) {
+            const rowWillClear = previewRowMask[r] === 1;
+            for (let c = 0; c < BOARD_SIZE; c++) {
+              const idx = r * BOARD_SIZE + c;
+              const cell = p.board[r]?.[c];
+              if (!cell) {
+                prevStamp[idx] = -1;
+                cellAnimScale[idx] = 1;
+                continue;
+              }
 
-            const pal = BLOCK_PALETTES[cell.color];
-            _color.set(pal.base);
-            if (willClear) {
-              _color.lerp(_emissiveColor.set(0xfef08a), 0.55);
-            } else if (inBomb) {
-              _color.lerp(_emissiveColor.set(0xfb923c), 0.45);
-            }
-            blocksInst.setColorAt(blockCount, _color);
+              if (cell.stamp !== undefined && cell.stamp !== prevStamp[idx]) {
+                prevStamp[idx] = cell.stamp;
+                cellAnimScale[idx] = 1.24;
+                stillAnimating = true;
+              } else if (cellAnimScale[idx] > 1.002) {
+                cellAnimScale[idx] = THREE.MathUtils.damp(cellAnimScale[idx], 1.0, 14, dt);
+                stillAnimating = true;
+              } else {
+                cellAnimScale[idx] = 1;
+              }
 
-            const emBoost = p.isFever
-              ? 1.9 + Math.sin(elapsedTime * 8 + idx) * 0.35
-              : willClear
-                ? 2.2
-                : isHint
-                  ? 1.8
-                  : inBomb
-                    ? 1.75
-                    : 0.92;
-            _emissiveColor.set(pal.light).multiplyScalar(emBoost);
-            emissiveAttrArray[blockCount * 3] = _emissiveColor.r;
-            emissiveAttrArray[blockCount * 3 + 1] = _emissiveColor.g;
-            emissiveAttrArray[blockCount * 3 + 2] = _emissiveColor.b;
-            blockCount++;
+              const [wx, wz] = cellToWorld(r, c);
+              const willClear = rowWillClear || previewColMask[c] === 1;
+              const inBomb =
+                p.bombHover !== null &&
+                Math.abs(r - p.bombHover.r) <= 1 &&
+                Math.abs(c - p.bombHover.c) <= 1;
+              const isHint = hintMask[idx] === 1;
 
-            if (cell.gem) {
-              _pos.set(wx, BLOCK_BASE_Y + 0.96 + Math.sin(elapsedTime * 3.4 + idx) * 0.08, wz);
-              _quat.setFromEuler(_euler.set(0, elapsedTime * 1.9 + idx, 0));
-              _scale.set(1, 1, 1);
-              _mat4.compose(_pos, _quat, _scale);
-              gemsInst.setMatrixAt(gemCount++, _mat4);
-            }
+              const lift = willClear ? 0.14 + Math.sin(elapsedTime * 14) * 0.05 : inBomb ? 0.1 : 0;
+              const sc = cellAnimScale[idx];
+              const hScale = cell.ice === 2 ? 0.85 : 1.0;
 
-            if (cell.star) {
-              _pos.set(wx, BLOCK_BASE_Y + 0.94 + Math.sin(elapsedTime * 3.8 + idx) * 0.07, wz);
-              _quat.setFromEuler(_euler.set(Math.PI * 0.25, elapsedTime * 2.2 + idx, 0));
-              _scale.set(1, 1, 1);
-              _mat4.compose(_pos, _quat, _scale);
-              starsInst.setMatrixAt(starCount++, _mat4);
-            }
-
-            if (cell.laser) {
-              _pos.set(wx, BLOCK_BASE_Y + lift + 0.84 + Math.sin(elapsedTime * 5.2 + idx) * 0.04, wz);
-              _quat.setFromEuler(_euler.set(0, cell.laser === 'v' ? Math.PI / 2 : 0, 0));
-              const pulseSc = 0.94 + Math.sin(elapsedTime * 8.0 + idx) * 0.1;
-              _scale.set(pulseSc, pulseSc, pulseSc);
-              _mat4.compose(_pos, _quat, _scale);
-              lasersInst.setMatrixAt(laserCoreCount++, _mat4);
-            }
-
-            if (cell.ice && cell.ice > 0) {
               _pos.set(wx, BLOCK_BASE_Y + lift, wz);
               _quat.identity();
-              _scale.set(cell.ice === 2 ? 1.02 : 0.96, cell.ice === 2 ? 1.06 : 0.72, cell.ice === 2 ? 1.02 : 0.96);
+              _scale.set(sc, sc * hScale, sc);
               _mat4.compose(_pos, _quat, _scale);
-              iceInst.setMatrixAt(iceCount++, _mat4);
+              blocksInst.setMatrixAt(blockCount, _mat4);
+
+              const pal = BLOCK_PALETTES[cell.color];
+              _color.set(pal.base);
+              if (willClear) {
+                _color.lerp(_emissiveColor.set(0xfef08a), 0.55);
+              } else if (inBomb) {
+                _color.lerp(_emissiveColor.set(0xfb923c), 0.45);
+              }
+              blocksInst.setColorAt(blockCount, _color);
+
+              const emBoost = p.isFever
+                ? 1.9 + Math.sin(elapsedTime * 8 + idx) * 0.35
+                : willClear
+                  ? 2.2
+                  : isHint
+                    ? 1.8
+                    : inBomb
+                      ? 1.75
+                      : 0.92;
+              _emissiveColor.set(pal.light).multiplyScalar(emBoost);
+              emissiveAttrArray[blockCount * 3] = _emissiveColor.r;
+              emissiveAttrArray[blockCount * 3 + 1] = _emissiveColor.g;
+              emissiveAttrArray[blockCount * 3 + 2] = _emissiveColor.b;
+              blockCount++;
+
+              if (cell.gem) {
+                _pos.set(wx, BLOCK_BASE_Y + 0.96 + Math.sin(elapsedTime * 3.4 + idx) * 0.08, wz);
+                _quat.setFromEuler(_euler.set(0, elapsedTime * 1.9 + idx, 0));
+                _scale.set(1, 1, 1);
+                _mat4.compose(_pos, _quat, _scale);
+                gemsInst.setMatrixAt(gemCount++, _mat4);
+              }
+
+              if (cell.star) {
+                _pos.set(wx, BLOCK_BASE_Y + 0.94 + Math.sin(elapsedTime * 3.8 + idx) * 0.07, wz);
+                _quat.setFromEuler(_euler.set(Math.PI * 0.25, elapsedTime * 2.2 + idx, 0));
+                _scale.set(1, 1, 1);
+                _mat4.compose(_pos, _quat, _scale);
+                starsInst.setMatrixAt(starCount++, _mat4);
+              }
+
+              if (cell.laser) {
+                _pos.set(wx, BLOCK_BASE_Y + lift + 0.84 + Math.sin(elapsedTime * 5.2 + idx) * 0.04, wz);
+                _quat.setFromEuler(_euler.set(0, cell.laser === 'v' ? Math.PI / 2 : 0, 0));
+                const pulseSc = 0.94 + Math.sin(elapsedTime * 8.0 + idx) * 0.1;
+                _scale.set(pulseSc, pulseSc, pulseSc);
+                _mat4.compose(_pos, _quat, _scale);
+                lasersInst.setMatrixAt(laserCoreCount++, _mat4);
+              }
+
+              if (cell.ice && cell.ice > 0) {
+                _pos.set(wx, BLOCK_BASE_Y + lift, wz);
+                _quat.identity();
+                _scale.set(cell.ice === 2 ? 1.02 : 0.96, cell.ice === 2 ? 1.06 : 0.72, cell.ice === 2 ? 1.02 : 0.96);
+                _mat4.compose(_pos, _quat, _scale);
+                iceInst.setMatrixAt(iceCount++, _mat4);
+              }
             }
           }
-        }
 
-        blocksInst.count = blockCount;
-        blocksInst.instanceMatrix.needsUpdate = true;
-        if (blocksInst.instanceColor) blocksInst.instanceColor.needsUpdate = true;
-        emissiveAttr.needsUpdate = true;
+          blocksAnimating = stillAnimating;
+          lastBlockCount = blockCount;
+          lastGemCount = gemCount;
+          lastStarCount = starCount;
+          lastLaserCoreCount = laserCoreCount;
+          lastIceCount = iceCount;
 
-        gemsInst.count = gemCount;
-        gemsInst.instanceMatrix.needsUpdate = true;
+          blocksInst.count = blockCount;
+          if (blockCount > 0) {
+            blocksInst.instanceMatrix.needsUpdate = true;
+            if (blocksInst.instanceColor) blocksInst.instanceColor.needsUpdate = true;
+            emissiveAttr.needsUpdate = true;
+          }
 
-        starsInst.count = starCount;
-        starsInst.instanceMatrix.needsUpdate = true;
+          gemsInst.count = gemCount;
+          if (gemCount > 0) gemsInst.instanceMatrix.needsUpdate = true;
 
-        lasersInst.count = laserCoreCount;
-        lasersInst.instanceMatrix.needsUpdate = true;
+          starsInst.count = starCount;
+          if (starCount > 0) starsInst.instanceMatrix.needsUpdate = true;
 
-        iceInst.count = iceCount;
-        iceInst.instanceMatrix.needsUpdate = true;
+          lasersInst.count = laserCoreCount;
+          if (laserCoreCount > 0) lasersInst.instanceMatrix.needsUpdate = true;
 
-        // Ghost preview instances
-        let ghostCount = 0;
-        if (!isTitle) {
-          for (const g of p.ghostCells) {
-            if (ghostCount >= 16) break;
-            const [wx, wz] = cellToWorld(g.r, g.c);
-            _pos.set(wx, BLOCK_BASE_Y + 0.06, wz);
-            _quat.identity();
-            _scale.set(0.95, 0.85, 0.95);
-            _mat4.compose(_pos, _quat, _scale);
-            ghostInst.setMatrixAt(ghostCount, _mat4);
-            _color.set(g.valid ? BLOCK_PALETTES[g.color].light : '#ef4444');
-            ghostInst.setColorAt(ghostCount, _color);
-            ghostCount++;
+          iceInst.count = iceCount;
+          if (iceCount > 0 && (boardChanged || previewRowsChanged || previewColsChanged || bombChanged)) {
+            iceInst.instanceMatrix.needsUpdate = true;
           }
         }
-        ghostInst.count = ghostCount;
-        ghostInst.instanceMatrix.needsUpdate = true;
-        if (ghostInst.instanceColor) ghostInst.instanceColor.needsUpdate = true;
+        blocksInst.count = lastBlockCount;
+        gemsInst.count = lastGemCount;
+        starsInst.count = lastStarCount;
+        lasersInst.count = lastLaserCoreCount;
+        iceInst.count = lastIceCount;
 
-        // Post-processing dynamic bloom & motion blur decay
+        // Ghost preview instances (only upload GPU buffers when ghostCells actually change)
+        if (p.ghostCells !== lastGhostRef) {
+          lastGhostRef = p.ghostCells;
+          let ghostCount = 0;
+          if (!isTitle) {
+            for (const g of p.ghostCells) {
+              if (ghostCount >= 16) break;
+              const [wx, wz] = cellToWorld(g.r, g.c);
+              _pos.set(wx, BLOCK_BASE_Y + 0.06, wz);
+              _quat.identity();
+              _scale.set(0.95, 0.85, 0.95);
+              _mat4.compose(_pos, _quat, _scale);
+              ghostInst.setMatrixAt(ghostCount, _mat4);
+              _color.set(g.valid ? BLOCK_PALETTES[g.color].light : '#ef4444');
+              ghostInst.setColorAt(ghostCount, _color);
+              ghostCount++;
+            }
+          }
+          lastGhostCount = ghostCount;
+          if (ghostCount > 0) {
+            ghostInst.instanceMatrix.needsUpdate = true;
+            if (ghostInst.instanceColor) ghostInst.instanceColor.needsUpdate = true;
+          }
+        }
+        ghostInst.count = isTitle ? 0 : lastGhostCount;
+
+        // Post-processing dynamic bloom & conditional motion blur decay
         bloomBoost = THREE.MathUtils.damp(bloomBoost, 0, 5.5, dt);
-        blurVx = THREE.MathUtils.damp(blurVx, dragVx * 0.00028, 9, dt);
-        blurVy = THREE.MathUtils.damp(blurVy, -dragVy * 0.00028, 9, dt);
+        blurVx = THREE.MathUtils.damp(blurVx, dragVx * 0.00022, 9, dt);
+        blurVy = THREE.MathUtils.damp(blurVy, -dragVy * 0.00022, 9, dt);
         blurRadial = THREE.MathUtils.damp(blurRadial, 0, 7, dt);
         dragVx = THREE.MathUtils.damp(dragVx, 0, 12, dt);
         dragVy = THREE.MathUtils.damp(dragVy, 0, 12, dt);
 
         if (bloomPass) {
-          bloomPass.strength = (p.isFever ? 0.56 : 0.36) + bloomBoost;
+          bloomPass.strength = (p.isFever ? 0.52 : 0.34) + bloomBoost;
         }
         if (motionBlurPass) {
-          motionBlurPass.uniforms.uVelocity.value.set(blurVx, blurVy);
-          motionBlurPass.uniforms.uRadialStrength.value = blurRadial;
+          const blurMag = Math.abs(blurVx) + Math.abs(blurVy) + blurRadial;
+          if (blurMag > 0.0006) {
+            motionBlurPass.enabled = true;
+            motionBlurPass.uniforms.uVelocity.value.set(blurVx, blurVy);
+            motionBlurPass.uniforms.uRadialStrength.value = blurRadial;
+          } else {
+            motionBlurPass.enabled = false;
+          }
         }
 
         // Render via composer on real GPUs, or direct + afterDraw pacing on software WebGL
@@ -1301,6 +1536,9 @@ export const ThreeStage = forwardRef<ThreeStageHandle, ThreeStageProps>(
         clearTimeout(frameId);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('resize', onResize);
+        window.removeEventListener('scroll', invalidateBoardRect);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        resizeObserver?.disconnect();
 
         hdri.dispose();
         blockTex.dispose();
