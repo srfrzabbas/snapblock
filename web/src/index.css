@@ -269,11 +269,67 @@
 }
 
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
 .pt-safe {
-  padding-top: max(0.625rem, env(safe-area-inset-top));
+  padding-top: max(0.625rem, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+}
+
+.px-safe {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+}
+
+@media (min-width: 640px) {
+  .px-safe {
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  }
+}
+
+.top-safe-toast {
+  top: max(1rem, calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 0.5rem));
+}
+
+.has-native-banner {
+  padding-bottom: calc(60px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)));
+}
+
+/* Avoid doubling bottom safe-area padding inside containers when the root already clears the banner + gesture bar */
+.has-native-banner .pb-safe {
+  padding-bottom: 0.75rem;
+}
+
+.has-native-banner .p-safe-modal {
+  padding-bottom: 1rem;
+}
+
+.p-safe-modal {
+  padding-top: max(1rem, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+}
+
+.board-responsive {
+  width: min(
+    calc(
+      100vw - 24px -
+      max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)) -
+      max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px))
+    ),
+    max(
+      196px,
+      calc(
+        100dvh - 296px -
+        max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) -
+        max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))
+      )
+    ),
+    464px
+  );
+  max-width: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

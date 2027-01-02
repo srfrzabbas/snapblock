@@ -27,6 +27,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { BlockTile } from './components/BlockTile';
+import snapblockEmblemImg from './assets/images/snapblock_emblem.webp';
+import bannerVictoryImg from './assets/images/banner_victory.webp';
 import { EffectsCanvas, type EffectsHandle } from './components/EffectsCanvas';
 import { PiecePreview } from './components/PiecePreview';
 import {
@@ -1773,7 +1775,7 @@ export default function App() {
   return (
     <div
       className={`relative h-[100dvh] w-full overflow-hidden select-none flex flex-col transition-colors duration-300 ${
-        nativeAds ? 'pb-[60px]' : ''
+        nativeAds ? 'has-native-banner' : ''
       } ${tPrimary}`}
       style={{ background: theme.backdrop }}
     >
@@ -1799,7 +1801,7 @@ export default function App() {
 
       {/* Achievement unlock toast */}
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] animate-toast-enter pointer-events-none px-4">
+        <div className="fixed top-safe-toast left-1/2 -translate-x-1/2 z-[60] animate-toast-enter pointer-events-none px-safe">
           <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-amber-400 text-slate-950 shadow-xl shadow-black/30 whitespace-nowrap">
             <Award className="w-5 h-5 shrink-0" />
             <div className="text-left">
@@ -1812,7 +1814,7 @@ export default function App() {
 
       {/* TITLE MENU */}
       {gameState === 'TITLE_MENU' && (
-        <main className="relative z-10 flex-1 flex flex-col items-center justify-end lg:justify-center px-5 py-6 gap-5 max-w-6xl w-full mx-auto lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 overflow-y-auto">
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-end lg:justify-center px-safe pt-safe pb-safe gap-5 max-w-6xl w-full mx-auto lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 overflow-y-auto">
           {/* Open viewport window framing the live orbiting 3D reflective arena */}
           <div className="w-full flex flex-col items-center justify-end min-h-[210px] sm:min-h-[260px] lg:min-h-[420px] order-1 lg:order-1 pointer-events-none">
             {/* Compact Theme Swatch Bar */}
@@ -1860,9 +1862,12 @@ export default function App() {
                 }`}
               >
                 <img
-                  src="./src/assets/images/snapblock_emblem_1798382644632.jpg"
+                  src={snapblockEmblemImg}
                   alt="SnapBlock emblem"
-                  referrerPolicy="no-referrer"
+                  width={256}
+                  height={256}
+                  decoding="async"
+                  loading="eager"
                   className="w-full h-full object-cover scale-105"
                   onError={(e) => {
                     const el = e.currentTarget as HTMLImageElement;
@@ -2033,7 +2038,7 @@ export default function App() {
 
       {/* ACTIVE GAME ARENA */}
       {gameState !== 'TITLE_MENU' && (
-        <div className="relative z-10 flex-1 w-full max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_292px] lg:gap-8 lg:items-center px-3 sm:px-5 pt-safe pb-safe overflow-hidden">
+        <div className="relative z-10 flex-1 w-full max-w-5xl mx-auto flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_292px] lg:gap-8 lg:items-center px-safe pt-safe pb-safe overflow-y-auto overflow-x-hidden">
           {/* LEFT / MAIN COLUMN */}
           <div className="flex-1 flex flex-col items-center justify-between lg:justify-center gap-1.5 sm:gap-2.5 lg:gap-3.5 min-h-0 w-full">
             {/* Compact Top HUD */}
@@ -2201,7 +2206,7 @@ export default function App() {
               <div className="relative flex items-center justify-center">
                 <div
                   ref={boardRef}
-                  className={`relative rounded-2xl border p-[10px] aspect-square touch-none transition-opacity duration-300 ${
+                  className={`board-responsive relative rounded-2xl border p-[10px] aspect-square touch-none transition-opacity duration-300 ${
                     cameraPreset !== 'top' ? 'opacity-0 pointer-events-none' : 'opacity-100'
                   } ${
                     isFever
@@ -2212,8 +2217,6 @@ export default function App() {
                   } ${shakeClass}`}
                   style={{
                     backgroundColor: 'transparent',
-                    width: 'min(calc(100vw - 24px), calc(100dvh - 296px), 464px)',
-                    maxWidth: '100%',
                     display: 'grid',
                     gridTemplateColumns: 'repeat(8, minmax(0, 1fr))',
                     gridTemplateRows: 'repeat(8, minmax(0, 1fr))',
@@ -2656,7 +2659,7 @@ export default function App() {
 
       {/* STAGE PICKER OVERLAY */}
       {overlay === 'stages' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-safe-modal overflow-y-auto">
           <div className={`animate-modal-enter w-full max-w-md rounded-3xl border p-6 shadow-2xl max-h-[82dvh] flex flex-col ${modalBg}`}>
             <div className="flex items-center justify-between mb-4 shrink-0">
               <div>
@@ -2728,7 +2731,7 @@ export default function App() {
 
       {/* MILESTONES OVERLAY */}
       {overlay === 'milestones' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-safe-modal overflow-y-auto">
           <div className={`animate-modal-enter w-full max-w-sm rounded-3xl border p-6 shadow-2xl max-h-[82dvh] flex flex-col ${modalBg}`}>
             <div className="flex items-center justify-between mb-4 shrink-0">
               <div>
@@ -2776,7 +2779,7 @@ export default function App() {
 
       {/* PAUSE MODAL */}
       {gameState === 'PAUSED' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/78 flex items-center justify-center p-5">
+        <div className="fixed inset-0 z-50 bg-slate-950/78 flex items-center justify-center p-safe-modal overflow-y-auto">
           <div className={`animate-modal-enter w-full max-w-xs rounded-3xl border p-6 shadow-2xl ${modalBg}`}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-bold" style={{ fontFamily: 'var(--font-display)' }}>
@@ -2908,13 +2911,16 @@ export default function App() {
 
       {/* STAGE CLEAR MODAL */}
       {gameState === 'STAGE_CLEAR' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-5">
+        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-safe-modal overflow-y-auto">
           <div className={`animate-modal-enter w-full max-w-xs rounded-3xl border border-amber-400/50 overflow-hidden text-center shadow-2xl ${modalBg}`}>
             <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-amber-500/30 via-slate-900 to-amber-400/20">
               <img
-                src="./src/assets/images/banner_victory_1798382645180.jpg"
+                src={bannerVictoryImg}
                 alt="Victory celebration banner"
-                referrerPolicy="no-referrer"
+                width={640}
+                height={357}
+                decoding="async"
+                loading="lazy"
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.display = 'none';
@@ -2991,14 +2997,17 @@ export default function App() {
 
       {/* GAME OVER MODAL */}
       {gameState === 'GAME_OVER' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-5">
+        <div className="fixed inset-0 z-50 bg-slate-950/82 flex items-center justify-center p-safe-modal overflow-y-auto">
           <div className={`animate-modal-enter w-full max-w-xs rounded-3xl border overflow-hidden text-center shadow-2xl ${isNewBest ? 'border-amber-400/60' : ''} ${modalBg}`}>
             {isNewBest && (
               <div className="relative h-24 w-full overflow-hidden bg-gradient-to-br from-amber-500/30 via-slate-900 to-amber-400/20">
                 <img
-                  src="./src/assets/images/banner_victory_1798382645180.jpg"
+                  src={bannerVictoryImg}
                   alt="New best score celebration banner"
-                  referrerPolicy="no-referrer"
+                  width={640}
+                  height={357}
+                  decoding="async"
+                  loading="lazy"
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).style.display = 'none';

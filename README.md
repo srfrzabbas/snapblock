@@ -57,7 +57,7 @@ every future update to SnapBlock on Google Play.
 ## App identity
 
 - Application ID: `com.fixall.snapblock`
-- Version: `1.1.1` (versionCode `4`)
+- Version: `1.1.2` (versionCode `5`)
 - Minimum Android: 7.0 (API 24)
 - Target Android: 16 (API 36)
 - Permissions: `VIBRATE` only
@@ -73,4 +73,5 @@ every future update to SnapBlock on Google Play.
 - Hotfix: `1.0.1 (2)` (versionCode `2`) fixes a startup `NullPointerException` on newer Android releases by configuring the window after `setContentView()`
 - Major update: `1.1.0 (3)` (versionCode `3`) rebuilds the game from the latest AI Studio export: Three.js 3D orbital stage, Plasma Laser Bricks, 12 Adventure stages, Daily Challenge, 4 themes, XP ranks and Milestones. Refreshed store icon, feature graphic and 5 phone screenshots; launcher icon now matches the 3D cube emblem
 - Performance update: `1.1.1 (4)` (versionCode `4`) from the 28 Dec 2026 AI Studio export: lighter Three.js shaders/geometries, adaptive quality step-down, skipped floor reflections during overhead play, cached glow sprites, GPU-only drag overlay, DOM score roll, reduced podium/ring tilt during play, and AdMob hooks (web-test defaults). The custom WebView shell does not embed the Capacitor AdMob native plugin, so ads stay inactive and the game remains offline with no ads
+- Image and safe-area update: `1.1.2 (5)` (versionCode `5`) from the 2 Jan 2027 AI Studio export: bundled images converted from JPEG to right-sized WebP and imported as ES modules, explicit image dimensions with async/lazy decoding, and safe-area-aware layout classes for notches, gesture bars and bottom ad clearance
 - New personal developer accounts must run a closed test with at least 12 testers opted in for 14 days before applying for production access

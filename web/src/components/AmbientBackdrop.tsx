@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import type { ThemeId } from '../game/types';
+import heroBackdropImg from '../assets/images/hero_backdrop_midnight.webp';
 
 interface AmbientBackdropProps {
   themeId: ThemeId;
@@ -19,7 +20,7 @@ interface Orb {
   hue: string;
 }
 
-const BACKDROP_IMG = './src/assets/images/hero_backdrop_midnight_1798382644607.jpg';
+const BACKDROP_IMG = heroBackdropImg;
 
 const THEME_ORB_COLORS: Record<ThemeId, string[]> = {
   midnight: ['#38BDF8', '#FBBF24', '#818CF8', '#FFFFFF'],
@@ -154,7 +155,10 @@ export const AmbientBackdrop = memo(function AmbientBackdrop({
         <img
           src={BACKDROP_IMG}
           alt=""
-          referrerPolicy="no-referrer"
+          width={768}
+          height={429}
+          decoding="async"
+          loading="lazy"
           className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
           style={{
             opacity: themeId === 'midnight' ? 0.56 : themeId === 'emerald' ? 0.34 : 0.28,
