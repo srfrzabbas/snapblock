@@ -1,0 +1,6 @@
+{
+  "name": "SnapBlock",
+  "description": "Fast, tactile 8x8 block puzzle game designed for Android touch play with combos, adventure stages, and smart piece placement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

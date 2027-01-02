@@ -18,3 +18,8 @@ android/*.keystore
 Thumbs.db
 *.iml
 .idea/
+
+# Misc
+*.log
+coverage/
+
